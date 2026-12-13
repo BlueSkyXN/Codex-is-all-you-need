@@ -169,8 +169,12 @@ When a requirement or an important decision changes:
 Lasting requirements, architecture decisions, domain notes, and specs go to
 the project's existing location for that kind of record; otherwise to the
 settings' `design_docs_dir`; otherwise ask once where to put them. Task-sized
-material can live in the task file. Mark superseded records instead of
-deleting them.
+material can live in the task file.
+
+Keep superseded records and mark them as such. When replacing a decision,
+link the old record to its replacement. Follow replacement links to the
+decision in force for this change. If a link is missing, check the project's
+current records and flag any constraint you still cannot confirm.
 
 ## Handoff
 

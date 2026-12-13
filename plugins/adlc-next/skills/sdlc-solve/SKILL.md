@@ -2,8 +2,8 @@
 name: sdlc-solve
 description: "ADLC task owner. Carries a handed-over software task through investigation, design, implementation, verification, and rework to the requested delivery point, or resumes a paused ADLC task. Use when the user invokes $adlc-next:sdlc-solve or /adlc-next:sdlc-solve, names sdlc-solve or the ADLC workflow, or explicitly hands the whole task over to be finished, for example 'see it through and verify it' or 'take it all the way to a PR'. Not for questions, analysis or review only, small or single-step edits, follow-ups in work the user is directing step by step, or a bare 'continue'."
 metadata:
-  version: "0.1"
-  updated: "2026-11-13"
+  version: "0.2"
+  updated: "2026-12-13"
 ---
 
 # Solve

@@ -7,7 +7,7 @@ dependencies, interfaces, and technical choices at the depth the change needs.
 
 | Size | When | What to do |
 |---|---|---|
-| Local | The change fits the existing structure and does not have to be repeated in copies elsewhere | Read the relevant existing decisions and follow them; record nothing new |
+| Local | The change fits the existing structure and does not have to be repeated in copies elsewhere | Follow the decisions in force for this change without creating a new record |
 | Bounded | A new module, interface, dependency, shared area, or top-level directory inside one area, or a change that has to be repeated in several copies of one rule | Check the options against the rules under [Choosing](#choosing), decide briefly, and record the reason in the task file or beside the code |
 | Structural | Crosses modules or services, changes a public interface or data ownership, affects a quality attribute such as performance or availability, or sets how the code is divided: a new project, a new kind of entry point, or a package or process split or merge | Follow the steps below and record a decision |
 
@@ -75,10 +75,8 @@ describe.
 
 ## Record
 
-Write structural decisions as a decision record in the project's existing
-format and location, following the design-record rule in
-[the shared conventions](../../sdlc-solve/references/conventions.md). Mark a
-superseded decision instead of deleting it.
+Record structural decisions in the project's format and location, following
+the [shared rules for design records](../../sdlc-solve/references/conventions.md#design-records).
 
 ## User decisions
 

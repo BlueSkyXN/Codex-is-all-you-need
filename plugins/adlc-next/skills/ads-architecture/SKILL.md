@@ -1,16 +1,16 @@
 ---
 name: ads-architecture
-description: "Explicit-only ADLC architecture. Use only when the user invokes $adlc-next:ads-architecture or /adlc-next:ads-architecture to decide module structure, codebase layout, dependencies, interfaces, data ownership, or technical choices for a change, sized to its impact and recorded as a decision. Not for work that was not delegated through this command."
+description: "Explicit-only ADLC architecture. Use only when the user invokes $adlc-next:ads-architecture or /adlc-next:ads-architecture to decide module structure, codebase layout, dependencies, interfaces, data ownership, or technical choices for a change. Not for work that was not delegated through this command."
 disable-model-invocation: true
 metadata:
-  version: "0.2"
-  updated: "2026-11-13"
+  version: "0.3"
+  updated: "2026-12-13"
 ---
 
 # Architecture
 
 Decide structure, dependencies, interfaces, and technical choices at the depth
-the change needs, and record the decision with its reasons.
+the change needs.
 
 ## Activation
 
@@ -29,8 +29,8 @@ existing code and decisions.
 
 1. Read [the shared conventions](../sdlc-solve/references/conventions.md) and
    [the architecture method](references/architecture.md).
-2. Size the decision, then follow the method's steps for that size.
-3. Record the decision as a design record.
+2. Size the decision and follow the method for that size, including whether
+   and where to record it.
 
 ## Output and completion
 

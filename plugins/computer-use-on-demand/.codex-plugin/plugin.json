@@ -1,0 +1,18 @@
+{
+  "name": "computer-use-on-demand",
+  "version": "0.1.0",
+  "description": "On-demand macOS desktop actions for local MCP clients, with a bounded runtime lifetime.",
+  "author": {
+    "name": "BlueSkyXN",
+    "url": "https://github.com/BlueSkyXN"
+  },
+  "repository": "https://github.com/BlueSkyXN/Codex-is-all-you-need",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Computer Use On Demand",
+    "shortDescription": "Run bounded macOS desktop actions from local MCP clients.",
+    "developerName": "BlueSkyXN",
+    "category": "Productivity",
+    "capabilities": ["Skills", "Workflow"]
+  }
+}

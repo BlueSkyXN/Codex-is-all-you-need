@@ -66,6 +66,7 @@ plugins/
   codex-next/                      # installable skills plugin
   agents-md-builder/               # shared AGENTS.md hierarchy design
   adlc-next/                       # delegated software task plugin
+  computer-use-on-demand/          # macOS desktop bridge for local MCP clients
   visual-brainstorming/            # opt-in local visual comparison plugin
 
 examples/
@@ -204,6 +205,14 @@ codex plugin add adlc-next@codex-is-all-you-need
 
 See [plugins/adlc-next/README.md](plugins/adlc-next/README.md) for its skills,
 task file, and invocation boundary.
+
+Computer Use On Demand connects ZCode and Antigravity CLI to the Computer Use runtime in the ChatGPT desktop app on macOS. Install the setup skill in Codex with the following command.
+
+```bash
+codex plugin add computer-use-on-demand@codex-is-all-you-need
+```
+
+Follow the [bridge setup guide](plugins/computer-use-on-demand/README.md) to register the MCP server in each client and choose which apps it can control. The allowlist starts empty.
 
 If you are moving an existing V1 machine from suite-based runtime entrypoints
 to Codex Next, see [V1 To V2 Migration](docs/v1/suite-to-plugin-migration.md).

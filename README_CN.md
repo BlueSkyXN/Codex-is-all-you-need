@@ -63,6 +63,7 @@ plugins/
   codex-next/                      # 可安装的 skills 插件
   agents-md-builder/               # AGENTS.md 分层设计独立插件
   adlc-next/                       # 软件任务委托插件
+  computer-use-on-demand/          # 供本地 MCP 客户端使用的 macOS 桌面桥接器
   visual-brainstorming/            # 显式 opt-in 的本地视觉比较插件
 
 examples/
@@ -195,6 +196,14 @@ codex plugin add adlc-next@codex-is-all-you-need
 
 skill 列表、任务文件和调用边界见
 [plugins/adlc-next/README.md](plugins/adlc-next/README.md)。
+
+Computer Use On Demand 让 ZCode 和 Antigravity CLI 按需调用 macOS 上 ChatGPT 桌面版提供的 Computer Use 运行时。在 Codex 中运行以下命令可安装配置指导 Skill。
+
+```bash
+codex plugin add computer-use-on-demand@codex-is-all-you-need
+```
+
+按[桥接器配置指南](plugins/computer-use-on-demand/README.md)在各客户端注册 MCP 服务，并指定允许操作的应用。应用白名单默认为空。
 
 如果你要把已有 V1 机器从 suite-based runtime entrypoints 迁移到 Codex Next，见
 [V1 To V2 Migration](docs/v1/suite-to-plugin-migration.md)。

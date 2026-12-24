@@ -1,0 +1,697 @@
+async function measure(page) {
+  // 测量界面的实际数值：列表密度、溢出、截断、字号、行长、控件高度、圆角、间距、对比度和常见套路。
+  // 不改动页面。结果里没有出现的项，表示没有发现。怎么运行、怎么读结果见 ../references/measuring.md。
+  //
+  // 两种用法：
+  // 1. Playwright：把本文件作为 (page) => 结果 的函数执行。依次测 1440、1024、390、320 四个宽度，
+  //    再走一遍 Tab 键、深色模式和“减少动态效果”，结束后恢复原来的窗口、滚动位置和设置。
+  // 2. 只能在页面里执行脚本的工具或浏览器控制台：不传参数调用，只测当前状态。
+  if (page && typeof page.evaluate === 'function') {
+    const original = page.viewportSize();
+    const scrollBefore = await page.evaluate(() => [scrollX, scrollY]);
+    const report = {};
+    const compact = (value) => Object.fromEntries(Object.entries(value || {}).filter(([, item]) => item && (typeof item !== 'object' || Object.keys(item).length > 0)));
+    let onDesktop = [];
+    for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [320, 640]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(400);
+      if (width === 1440) {
+        // 先从头滚到尾，让滚动才出现的内容都出现过一次，再回到顶部测。
+        await page.evaluate(async () => {
+          const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+          for (let step = 1; step <= 12 && step * innerHeight * 0.8 < document.documentElement.scrollHeight; step += 1) {
+            scrollTo({ top: step * innerHeight * 0.8, behavior: 'instant' });
+            await wait(120);
+          }
+          await wait(500);
+          scrollTo({ top: 0, behavior: 'instant' });
+          await wait(200);
+        });
+      }
+      // 390 宽度时拿桌面上出现过的文字去对，找出手机上看不到的。
+      const { onScreen, ...result } = await page.evaluate(measure, { scrolled: width === 1440, expected: width === 390 ? onDesktop : [] });
+      if (width === 1440) onDesktop = onScreen;
+      const { page: about, density, overflow, clippedText, spilledText, coveredText, crampedText, missingText, readability, contrast, controls = {} } = result;
+      const { under24px, unnamed, cutOff, fieldTextUnder16 } = controls;
+      // 第一个宽度给全部数值，其余只给会随宽度变化的。320 是放大到 400% 时的等效宽度，只看放不放得下。
+      report[`width${width}`] = width === 1440 ? result
+        : width === 320 ? compact({ overflow, controls: compact({ cutOff }), readability: compact({ squeezed: readability?.squeezed }) })
+          : compact({ page: about, density, overflow, missingText, clippedText, spilledText, coveredText, crampedText, readability, contrast, controls: compact({ under24px, unnamed, cutOff, fieldTextUnder16 }) });
+    }
+
+    // 键盘：从页面开头按 Tab，看焦点停在哪里、看不看得出来、有没有被固定栏盖住。
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const probe = await page.evaluateHandle(() => {
+      // 焦点环有时画在外壳上，所以连同往上四层一起比。
+      const near = (el) => { const list = []; for (let node = el; node && list.length < 5; node = node.parentElement) list.push(node); return list; };
+      const look = (el) => near(el).flatMap((node) => [undefined, '::before', '::after'].map((pseudo) => {
+        const s = getComputedStyle(node, pseudo);
+        return [s.outlineStyle === 'none' ? '' : `${s.outlineStyle}${s.outlineWidth}${s.outlineColor}`, s.boxShadow, s.borderColor, s.backgroundColor, s.color, s.textDecorationLine, s.opacity, s.transform, s.clipPath, s.position].join();
+      })).join('|');
+      document.activeElement?.blur?.();
+      scrollTo(0, 0);
+      const focusable = [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')];
+      return { look, rest: new Map(focusable.map((el) => [el, look(el)])), seen: new Set() };
+    });
+    const stops = [];
+    const LIMIT = 40;
+    for (let index = 0; index < LIMIT; index += 1) {
+      await page.keyboard.press('Tab');
+      await page.waitForTimeout(30);
+      const stop = await page.evaluate(({ look, rest, seen }) => {
+        let el = document.activeElement;
+        while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+        if (!el || el === document.body || el === document.documentElement || seen.has(el)) return null;
+        seen.add(el);
+        const box = el.getBoundingClientRect();
+        const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        const kind = `${el.tagName.toLowerCase()}${[...el.classList].slice(0, 2).map((name) => `.${name}`).join('')}`;
+        const name = (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || el.innerText || el.placeholder || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+        return { kind, name: name || kind, visible: !rest.has(el) || rest.get(el) !== look(el), covered: Boolean(top) && !el.contains(top) && !top.contains(el) && !el.labels?.[0]?.contains(top) };
+      }, probe);
+      if (!stop) break;
+      stops.push(stop);
+    }
+    const grouped = (items) => {
+      const groups = new Map();
+      for (const { kind, name } of items) groups.set(kind, { example: groups.get(kind)?.example || (name ? `${kind} “${name}”` : kind), count: (groups.get(kind)?.count || 0) + 1 });
+      return items.length ? { total: items.length, items: [...groups.values()].slice(0, 12) } : undefined;
+    };
+    report.keyboard = {
+      stops: stops.length === LIMIT ? `${LIMIT} 个以上` : stops.length,
+      noVisibleFocus: grouped(stops.filter((stop) => !stop.visible)),
+      covered: grouped(stops.filter((stop) => stop.covered)),
+      order: stops.slice(0, 12).map((stop) => stop.name),
+    };
+    await page.evaluate(() => document.activeElement?.blur?.());
+
+    if (typeof page.emulateMedia === 'function') {
+      // 深色：只在页面跟随系统设置时测得到。用按钮切换主题的，切换后再运行一次。
+      const base = () => [document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor).join();
+      const light = await page.evaluate(base);
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.waitForTimeout(250);
+      if (await page.evaluate(base) !== light) report.dark = { followsSystem: true, contrast: (await page.evaluate(measure)).contrast };
+      // 减少动态效果：列出仍在移动、旋转、缩放的动画。加载用的转圈可以保留。
+      await page.emulateMedia({ colorScheme: null, reducedMotion: 'reduce' });
+      await page.waitForTimeout(250);
+      const moving = await page.evaluate(() => document.getAnimations()
+        .filter((animation) => animation.playState === 'running' && (animation.effect?.getKeyframes?.() || []).some((frame) => Object.keys(frame).some((key) => /^(transform|translate|rotate|scale|left|top|right|bottom|offsetDistance|backgroundPosition)/.test(key))))
+        .map((animation) => animation.effect.target)
+        .filter(Boolean)
+        .map((el) => ({ kind: `${el.tagName.toLowerCase()}${[...el.classList].slice(0, 2).map((name) => `.${name}`).join('')}`, name: (el.textContent || '').trim().slice(0, 20) })));
+      if (moving.length) report.reducedMotion = { stillMoving: grouped(moving) };
+      await page.emulateMedia({ colorScheme: null, reducedMotion: null });
+    }
+
+    if (original) await page.setViewportSize(original);
+    await page.evaluate(([left, top]) => scrollTo({ left, top, behavior: 'instant' }), scrollBefore);
+    return report;
+  }
+
+  const CAP = 12;
+  const scrolled = page?.scrolled === true;
+
+  const elements = [];
+  const collect = (root) => {
+    for (const el of root.querySelectorAll('*')) {
+      elements.push(el);
+      if (el.shadowRoot) collect(el.shadowRoot);
+    }
+  };
+  collect(document.body);
+
+  const styles = new Map();
+  const css = (el) => {
+    if (!styles.has(el)) styles.set(el, getComputedStyle(el));
+    return styles.get(el);
+  };
+  const num = (value) => Math.round((parseFloat(value) || 0) * 10) / 10;
+  const parentOf = (el) => el.parentElement || (el.getRootNode() instanceof ShadowRoot ? el.getRootNode().host : null);
+
+  // 只给读屏软件看的内容：缩到 1px，或者整个裁掉。里面的元素也一样看不见。
+  const clippedAway = new Map();
+  const readerOnly = (el) => {
+    if (!el || el === document.body) return false;
+    if (!clippedAway.has(el)) {
+      const style = css(el);
+      const box = el.getBoundingClientRect();
+      const tiny = (box.width <= 1 || box.height <= 1) && /hidden|clip/.test(style.overflowX);
+      clippedAway.set(el, tiny || /inset\((50|100)%/.test(style.clipPath) || /rect\((0px,? ?|1px,? ?){4}\)/.test(style.clip) || readerOnly(parentOf(el)));
+    }
+    return clippedAway.get(el);
+  };
+  const isVisible = (el) => {
+    const box = el.getBoundingClientRect();
+    if (box.width <= 1 || box.height <= 1 || readerOnly(el)) return false;
+    if (!el.checkVisibility) return css(el).visibility !== 'hidden';
+    return el.checkVisibility({ opacityProperty: true, visibilityProperty: true, checkOpacity: true, checkVisibilityCSS: true });
+  };
+
+  const ownText = (el) => [...el.childNodes]
+    .filter((node) => node.nodeType === Node.TEXT_NODE)
+    .map((node) => node.textContent)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const selector = (el) => `${el.tagName.toLowerCase()}${[...el.classList].slice(0, 2).map((name) => `.${name}`).join('')}`;
+  const label = (el) => {
+    const text = (el.innerText || el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+    return `${selector(el)}${el.id ? `#${el.id}` : ''}${text ? ` “${text}”` : ''}`;
+  };
+
+  const tally = () => {
+    const map = new Map();
+    return {
+      add(key, el, weight = 1) {
+        const item = map.get(key) || { value: key, count: 0, example: label(el) };
+        item.count += weight;
+        map.set(key, item);
+      },
+      top(limit = CAP) {
+        const items = [...map.values()].sort((a, b) => b.count - a.count);
+        return { distinct: items.length, items: items.slice(0, limit) };
+      },
+    };
+  };
+  // 同一种元素（标签和类名相同）合并成一条，count 是出现次数，example 是第一处。
+  const listed = (found) => {
+    const groups = new Map();
+    for (const [el, detail] of found) {
+      const key = selector(el);
+      if (groups.has(key)) groups.get(key).count += 1;
+      else groups.set(key, { example: label(el), count: 1, ...detail });
+    }
+    return { total: found.length, items: [...groups.values()].sort((a, b) => b.count - a.count).slice(0, CAP) };
+  };
+
+  // 用画布换算颜色，兼容 oklch()、lab()、color() 等写法。
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const colors = new Map();
+  const rgba = (value) => {
+    if (!colors.has(value)) {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = '#000';
+      ctx.fillStyle = value;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      colors.set(value, [r, g, b, a / 255]);
+    }
+    return colors.get(value);
+  };
+  const over = (top, bottom) => [0, 1, 2].map((i) => top[i] * top[3] + bottom[i] * (1 - top[3])).concat(1);
+  const hex = (color) => `#${color.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+  const luminance = (color) => {
+    const [r, g, b] = color.slice(0, 3).map((v) => {
+      const s = v / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  // 返回元素背后可能出现的底色。渐变按每个色标各算一种，遇到图片返回 null，留给人眼判断。
+  const colorPattern = /(?:rgba?|hsla?|oklch|oklab|lch|lab|color)\([^()]*\)|#[0-9a-f]{3,8}/gi;
+  const pageColor = rgba(css(document.documentElement).colorScheme.includes('dark') && matchMedia('(prefers-color-scheme: dark)').matches ? '#121212' : '#fff');
+  const backdropCache = new Map();
+  const backdrops = (el) => {
+    if (!el) return [pageColor];
+    if (backdropCache.has(el)) return backdropCache.get(el);
+    const style = css(el);
+    const fill = rgba(style.backgroundColor);
+    const image = style.backgroundImage;
+    const stops = image === 'none' ? [] : (image.match(colorPattern) || []).map(rgba);
+    let result;
+    if (image.includes('url(') || image.includes('image-set(')) {
+      result = null;
+    } else {
+      const opaque = fill[3] >= 0.999 || (stops.length > 0 && stops.every((stop) => stop[3] >= 0.999));
+      const below = opaque ? [pageColor] : backdrops(parentOf(el));
+      const filled = below && below.map((base) => over(fill, base));
+      const painted = filled && (stops.length ? filled.flatMap((base) => stops.map((stop) => over(stop, base))) : filled);
+      result = painted && [...new Map(painted.map((color) => [hex(color), color])).values()].slice(0, 16);
+    }
+    backdropCache.set(el, result);
+    return result;
+  };
+
+  const shown = elements.filter(isVisible);
+  const texts = shown.filter((el) => ownText(el) && !['SCRIPT', 'STYLE', 'OPTION'].includes(el.tagName));
+  const viewWidth = document.documentElement.clientWidth;
+
+  // 文字
+  const sizes = tally();
+  const weights = tally();
+  const families = tally();
+  const textColors = tally();
+  const contrastFails = tally();
+  const contrastDetail = new Map();
+  let contrastUnknown = 0;
+  const clipped = [];
+  let clippedSilently = 0;
+  const longLines = [];
+  const tightLines = [];
+  const squeezed = [];
+  const spilled = [];
+  const justified = [];
+  const tracked = [];
+  const leftovers = [];
+  const covered = [];
+  const insets = new Map();
+  const cjk = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g;
+  // 漏了格式化的值、没替换掉的占位、没翻译的文案键。
+  const rawValue = /\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date|\{\{[^{}]*\}\}|\$\{[^{}]*\}|\d\.\d{9,}|\d{4}-\d\d-\d\dT\d\d:\d\d|^null$|[:：]\s*null$|[Ll]orem ipsum/;
+  const messageKey = /^(?!www\.)[a-z][a-zA-Z0-9]*(?:[._][a-zA-Z][a-zA-Z0-9]*){2,}$/;
+  const fileOrHost = /[._](?:com|org|net|io|dev|cn|json|[cm]?[jt]sx?|css|html?|md|py|ya?ml|toml|txt|go|rs|sh|xml|svg|png|jpe?g|pdf|docx?|xlsx?|csv|lock)$/;
+  const inCode = (el) => el.closest('code, pre, kbd, samp, textarea, [contenteditable="true"]') || /mono|consolas|courier|menlo/i.test(css(el).fontFamily.split(',')[0]);
+  const textBox = (el) => {
+    const range = document.createRange();
+    const nodes = [...el.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+    range.setStartBefore(nodes[0]);
+    range.setEndAfter(nodes[nodes.length - 1]);
+    return range.getBoundingClientRect();
+  };
+  const paints = (el) => /^(IMG|VIDEO|CANVAS)$/.test(el.tagName) || rgba(css(el).backgroundColor)[3] >= 0.9 || css(el).backgroundImage !== 'none';
+  const floating = (el) => {
+    for (let node = el; node && node !== document.body; node = parentOf(node)) {
+      if (['fixed', 'sticky'].includes(css(node).position) || node.matches('dialog, [role="dialog"], [aria-modal="true"], [popover], [role="tooltip"], [role="menu"], [role="listbox"]')) return true;
+    }
+    return false;
+  };
+  const onlyEmoji = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|\s)+$/u;
+  for (const el of texts) {
+    const style = css(el);
+    const chars = ownText(el).length;
+    const size = num(style.fontSize);
+    const weight = Number(style.fontWeight);
+    sizes.add(size, el, chars);
+    weights.add(weight, el, chars);
+    families.add(style.fontFamily.split(',')[0].replace(/["']/g, ''), el, chars);
+
+    const bases = backdrops(el);
+    const ink = rgba(style.color);
+    if (!bases || ink[3] === 0) {
+      contrastUnknown += 1;
+    } else if (!onlyEmoji.test(ownText(el))) {
+      // 取对比度最低的一种底色。
+      const [value, color, base] = bases
+        .map((item) => [ratio(over(ink, item), item), over(ink, item), item])
+        .sort((a, b) => a[0] - b[0])[0];
+      textColors.add(hex(color), el);
+      const need = size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5;
+      if (value < need && !el.closest(':disabled, [aria-disabled="true"], [aria-hidden="true"]')) {
+        const key = `${hex(color)} / ${hex(base)}`;
+        contrastFails.add(key, el);
+        contrastDetail.set(key, { ratio: Math.round(value * 100) / 100, need: Math.max(need, contrastDetail.get(key)?.need || 0) });
+      }
+    }
+
+    const all = (el.innerText || '').trim();
+    const chinese = (all.match(cjk) || []).length > all.length * 0.3;
+
+    const own = ownText(el);
+    if ((rawValue.test(own) || (messageKey.test(own) && !fileOrHost.test(own))) && !inCode(el)) leftovers.push([el, { text: own.slice(0, 40) }]);
+
+    // 文字离自己所在的卡片边缘有多远。
+    const place = textBox(el);
+    for (let node = el; node && node !== document.body; node = parentOf(node)) {
+      const frame = node.getBoundingClientRect();
+      const box = css(node);
+      if (frame.width < 120 || frame.height < 40 || box.display === 'inline') continue;
+      const edged = num(box.borderLeftWidth) > 0 && num(box.borderTopWidth) > 0 && rgba(box.borderLeftColor)[3] > 0;
+      const tinted = rgba(box.backgroundColor)[3] > 0 && num(box.borderTopLeftRadius) > 0;
+      if (!edged && !tinted) continue;
+      // 伸到卡片外面的归溢出和截断管，这里只看里面的。
+      const gap = { left: place.left - frame.left, top: place.top - frame.top, right: frame.right - place.right };
+      const seen = insets.get(node) || { left: Infinity, top: Infinity, right: Infinity };
+      if (Math.min(gap.left, gap.top, gap.right) >= 0) insets.set(node, { left: Math.min(seen.left, gap.left), top: Math.min(seen.top, gap.top), right: Math.min(seen.right, gap.right) });
+      break;
+    }
+
+    // 文字压在别的元素下面。只看当前屏幕，固定栏和打开的浮层不算。
+    if (place.top >= 0 && place.bottom <= innerHeight && place.left >= 0 && place.right <= viewWidth && el.getRootNode() === document) {
+      const hidden = [0.15, 0.5, 0.85].map((part) => {
+        const stack = document.elementsFromPoint(place.left + place.width * part, place.top + place.height / 2);
+        const index = stack.indexOf(el);
+        return index > 0 && stack.slice(0, index).find((other) => !el.contains(other) && !other.contains(el) && paints(other) && !floating(other) && other.textContent.trim() !== el.textContent.trim());
+      }).filter(Boolean);
+      if (hidden.length >= 2) covered.push([el, { under: label(hidden[0]) }]);
+    }
+
+    // 列太窄，一个名称被压成好几行。
+    if (all.length >= 6 && chars >= all.length * 0.6 && !all.includes('\n')) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const lines = new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top))).size;
+      const perLine = Math.round(all.length / lines);
+      if (lines >= 3 && perLine < (chinese ? 5 : 10)) squeezed.push([el, { perLine, lines }]);
+    }
+
+    // 文字比自己的格子宽，又没有截断，会压到旁边的内容上。
+    if (style.display !== 'inline' && style.overflowX === 'visible' && el.scrollWidth > el.clientWidth + 2 && chars >= all.length * 0.6) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const beyond = range.getBoundingClientRect().right - el.getBoundingClientRect().right;
+      if (beyond > 2) spilled.push([el, { beyond: Math.round(beyond) }]);
+    }
+
+    if (style.display !== 'inline') {
+      const cutX = ['hidden', 'clip'].includes(style.overflowX) && el.scrollWidth > el.clientWidth + 1;
+      const cutY = ['hidden', 'clip'].includes(style.overflowY) && el.scrollHeight > el.clientHeight + 2;
+      if (cutX || cutY) clipped.push([el, { direction: cutX ? 'x' : 'y', text: ownText(el).slice(0, 60) }]);
+      if ((cutX || cutY) && !el.title && !el.getAttribute('aria-label') && !el.closest('[title]')) clippedSilently += 1;
+
+      // 行长和行距只看真正折行的文字。中文按 45 字、其他按 80 个字符算过长。
+      const leading = style.lineHeight === 'normal' ? size * 1.2 : parseFloat(style.lineHeight);
+      const inner = el.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      const lines = Math.round(inner / leading);
+      if (lines >= 2 && chars >= all.length * 0.6 && !all.includes('\n')) {
+        const perLine = Math.round(all.length / lines);
+        if (perLine > (chinese ? 45 : 80)) longLines.push([el, { perLine, lines }]);
+        if (lines >= 3 && leading / size < (chinese ? 1.4 : 1.3)) tightLines.push([el, { lineHeight: num(leading / size), lines }]);
+        if (style.textAlign === 'justify' && !chinese) justified.push([el]);
+      }
+      if (all.length > 40 && parseFloat(style.letterSpacing) > size * 0.05) tracked.push([el, { letterSpacing: style.letterSpacing }]);
+    }
+  }
+
+  // 占着位置却透明的文字，多半是入场动画没有触发。没有先滚一遍时只看当前屏幕。
+  const invisible = elements.filter((el) => {
+    if (ownText(el).length < 2 || ['SCRIPT', 'STYLE', 'OPTION'].includes(el.tagName) || el.closest('[aria-hidden="true"], [inert], dialog, [role="tooltip"], [role="menu"]')) return false;
+    const box = el.getBoundingClientRect();
+    if (box.width <= 1 || box.height <= 1 || css(el).visibility !== 'visible') return false;
+    if (!scrolled && (box.bottom <= 0 || box.top >= innerHeight)) return false;
+    let opacity = 1;
+    for (let node = el; node && node !== document.body; node = parentOf(node)) {
+      if (['absolute', 'fixed'].includes(css(node).position)) return false;
+      opacity *= parseFloat(css(node).opacity);
+    }
+    return opacity <= 0.05;
+  }).map((el) => [el]);
+  const cramped = [...insets].filter(([, gap]) => gap.left < 8 || gap.top < 4 || gap.right < 4)
+    .map(([el, gap]) => [el, { gap: `左 ${Math.round(gap.left)} 上 ${Math.round(gap.top)} 右 ${Math.round(gap.right)}` }]);
+
+  // 文字被外层裁掉大半，等于看不见。能滚动到的不算，改看滚动区自己露出多少。
+  const cutAway = (el) => {
+    let { left, right, top, bottom, width, height } = textBox(el);
+    for (let node = el; node && node !== document.body; node = parentOf(node)) {
+      const { overflowX, overflowY } = css(node);
+      if (overflowX === 'visible' && overflowY === 'visible') continue;
+      const frame = node.getBoundingClientRect();
+      if (/auto|scroll/.test(overflowX)) ({ left, right, width } = frame);
+      else { left = Math.max(left, frame.left); right = Math.min(right, frame.right); }
+      if (/auto|scroll/.test(overflowY)) ({ top, bottom, height } = frame);
+      else { top = Math.max(top, frame.top); bottom = Math.min(bottom, frame.bottom); }
+    }
+    return Math.max(0, right - left) * Math.max(0, bottom - top) < width * height * 0.2;
+  };
+  const onScreen = page?.expected ? texts.filter((el) => ownText(el).length > 1 && !el.closest('nav, aside, [role="navigation"]') && !cutAway(el)).map((el) => ({ text: ownText(el), kind: selector(el) })) : [];
+  const nowShown = new Set(onScreen.map((item) => item.text));
+  const gone = new Map();
+  for (const { text, kind } of page?.expected || []) if (!nowShown.has(text)) gone.set(kind, { example: `${kind} “${text.slice(0, 24)}”`, count: (gone.get(kind)?.count || 0) + 1 });
+  const missing = [...gone.values()].sort((a, b) => b.count - a.count);
+
+  // 横向溢出
+  const overflowX = document.documentElement.scrollWidth - viewWidth;
+  const contained = (el) => {
+    for (let node = parentOf(el); node && node !== document.body && node !== document.documentElement; node = parentOf(node)) {
+      if (css(node).overflowX !== 'visible') return true;
+    }
+    return false;
+  };
+  const offenders = overflowX > 0
+    ? shown.filter((el) => el.getBoundingClientRect().right > viewWidth + 1 && !contained(el))
+      .map((el) => [el, { right: Math.round(el.getBoundingClientRect().right) }])
+    : [];
+
+  // 控件
+  const interactive = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [tabindex]:not([tabindex="-1"])';
+  // 带底色或边框、又有圆角的链接，外观上就是按钮。
+  const isButton = (el) => el.matches('button, [role="button"], input[type="submit"], input[type="button"]')
+    || (el.matches('a[href]') && num(css(el).borderTopLeftRadius) > 0 && (rgba(css(el).backgroundColor)[3] > 0 || css(el).backgroundImage !== 'none' || num(css(el).borderTopWidth) > 0));
+  const isField = (el) => el.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]), select, textarea');
+  // 输入框常由无边框的 input 和带边框的外壳组成，量外壳的高度。
+  const fieldShell = (el) => {
+    const edged = (node) => num(css(node).borderTopWidth) > 0 && num(css(node).borderBottomWidth) > 0;
+    let node = el;
+    for (let depth = 0; depth < 3 && node && !edged(node); depth += 1) node = parentOf(node);
+    return node && edged(node) && node.getBoundingClientRect().height <= 72 ? node : el;
+  };
+  const buttonHeights = tally();
+  const buttonFills = tally();
+  const fieldHeights = tally();
+  const small = [];
+  const unnamed = [];
+  const placeholderOnly = [];
+  const smallFields = [];
+  const faintPlaceholder = [];
+  const faintEdge = [];
+  const cutOff = [];
+  const nameOf = (el) => {
+    const byId = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean)
+      .map((id) => el.getRootNode().getElementById?.(id)?.textContent || '').join(' ');
+    const labels = [...(el.labels || [])].map((item) => item.textContent).join(' ');
+    const alt = [...el.querySelectorAll('img[alt], svg title')].map((item) => item.getAttribute('alt') || item.textContent).join(' ');
+    const value = el.matches('input[type="submit"], input[type="button"]') ? el.value : '';
+    const content = isField(el) ? '' : el.textContent;
+    return [el.getAttribute('aria-label'), byId, labels, content, alt, value, el.title].map((item) => (item || '').trim()).find(Boolean) || '';
+  };
+  for (const el of shown.filter((item) => item.matches(interactive))) {
+    const style = css(el);
+    const box = el.getBoundingClientRect();
+    if (isButton(el)) {
+      buttonHeights.add(Math.round(box.height), el);
+      const bases = rgba(style.backgroundColor)[3] > 0 ? backdrops(el) : null;
+      buttonFills.add(style.backgroundImage.includes('gradient(') ? 'gradient' : bases ? hex(bases[0]) : 'none', el);
+    }
+    if (isField(el)) {
+      const shell = fieldShell(el);
+      if (el.tagName !== 'TEXTAREA') fieldHeights.add(Math.round(shell.getBoundingClientRect().height), el);
+      const inside = backdrops(shell);
+      const outside = backdrops(parentOf(shell));
+      if (inside && outside && !el.disabled) {
+        if (el.placeholder && !el.value) {
+          const hint = getComputedStyle(el, '::placeholder');
+          const ink = rgba(hint.color);
+          const value = ratio(over([ink[0], ink[1], ink[2], ink[3] * parseFloat(hint.opacity)], inside[0]), inside[0]);
+          if (value < 4.5) faintPlaceholder.push([el, { ratio: Math.round(value * 100) / 100 }]);
+        }
+        // 边框和底色里最分得清的一个，和外面的底色比。
+        const edge = num(css(shell).borderTopWidth) > 0 ? ratio(over(rgba(css(shell).borderTopColor), outside[0]), outside[0]) : 1;
+        const best = Math.max(edge, ratio(inside[0], outside[0]));
+        if (best < 3) faintEdge.push([el, { ratio: Math.round(best * 100) / 100 }]);
+      }
+    }
+    if (isField(el) && innerWidth <= 480 && num(style.fontSize) < 16) smallFields.push([el, { fontSize: num(style.fontSize) }]);
+    const targets = [box, ...[...(el.labels || [])].map((item) => item.getBoundingClientRect())];
+    const width = Math.max(...targets.map((item) => item.width));
+    const height = Math.max(...targets.map((item) => item.height));
+    if ((width < 24 || height < 24) && style.display !== 'inline') small.push([el, { size: `${Math.round(width)}x${Math.round(height)}` }]);
+    // 只露出一部分的控件，例如被长文字挤出卡片的按钮。完全看不到的多半是收起的面板，不算。
+    for (let node = parentOf(el); node && node !== document.body; node = parentOf(node)) {
+      if (!/hidden|clip/.test(css(node).overflowX)) continue;
+      const frame = node.getBoundingClientRect();
+      const seen = Math.min(box.right, frame.right) - Math.max(box.left, frame.left);
+      if (seen > 0 && seen < box.width - 4) cutOff.push([el, { by: label(node) }]);
+      break;
+    }
+    if (!nameOf(el)) {
+      if (isField(el) && el.placeholder) placeholderOnly.push([el, { placeholder: el.placeholder.slice(0, 24) }]);
+      else unnamed.push([el]);
+    }
+  }
+
+  // 形状、间距、卡片嵌套和常见套路
+  const radii = tally();
+  const shadows = tally();
+  const offGrid = tally();
+  const cards = new Set();
+  const nested = [];
+  const tells = { gradientFill: [], gradientText: [], glow: [], borderPlusWideShadow: [], gridBackground: [], kicker: [], accentWord: [], iconTile: [], emojiIcon: [], spacedUppercase: [], leftAccent: [], middleDot: [], arrowGlyph: [], infiniteAnimation: [], transitionAll: [] };
+  const gridded = (style) => style.backgroundImage.includes('linear-gradient') && /^\d+(\.\d+)?px/.test(style.backgroundSize) && parseFloat(style.backgroundSize) <= 120;
+  for (const el of [document.documentElement, document.body]) {
+    if (gridded(css(el))) tells.gridBackground.push([el]);
+    else if (css(el).backgroundImage.includes('gradient(')) tells.gradientFill.push([el]);
+  }
+  for (const el of shown) {
+    const style = css(el);
+    const box = el.getBoundingClientRect();
+    const borders = ['Top', 'Right', 'Bottom', 'Left'].map((side) => (style[`border${side}Style`] === 'none' || rgba(style[`border${side}Color`])[3] === 0 ? 0 : num(style[`border${side}Width`])));
+    const filled = rgba(style.backgroundColor)[3] > 0 || style.backgroundImage !== 'none';
+    const shadow = style.boxShadow.replace(/rgba\(0, 0, 0, 0\)( -?[\d.]+px){4}( inset)?(, )?/g, '').replace(/, $/, '');
+    const shadowed = shadow !== '' && shadow !== 'none';
+    const framed = borders.every((width) => width > 0) || shadowed;
+    const radius = num(style.borderTopLeftRadius);
+
+    if (filled || framed) radii.add(style.borderTopLeftRadius.includes('%') ? style.borderTopLeftRadius : radius, el);
+    if (shadowed) {
+      shadows.add(shadow, el);
+      for (const layer of shadow.split(/,(?![^(]*\))/)) {
+        const [x = 0, y = 0, blur = 0] = (layer.replace(colorPattern, '').match(/-?[\d.]+px/g) || []).map(parseFloat);
+        const [r, g, b, a] = rgba((layer.match(colorPattern) || ['#000'])[0]);
+        const colorful = Math.max(r, g, b) - Math.min(r, g, b) > 40 && a > 0.1;
+        if (colorful && Math.abs(x) <= 1 && Math.abs(y) <= 1 && blur >= 8) tells.glow.push([el, { shadow: layer.trim() }]);
+        if (blur >= 24 && !layer.includes('inset') && borders.every((width) => width > 0)) tells.borderPlusWideShadow.push([el]);
+      }
+    }
+    if (!(el instanceof SVGElement)) {
+      const values = ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'].map((key) => num(style[key]));
+      if (/flex|grid/.test(style.display)) values.push(num(style.rowGap), num(style.columnGap));
+      for (const value of new Set(values)) if (value > 2 && value % 4 !== 0) offGrid.add(value, el);
+    }
+
+    if (radius > 0 && (framed || filled) && box.width >= 120 && box.height >= 60 && !el.matches(interactive) && !(el instanceof SVGElement)) {
+      cards.add(el);
+      for (let node = parentOf(el); node; node = parentOf(node)) {
+        if (cards.has(node)) {
+          nested.push([el, { inside: label(node) }]);
+          break;
+        }
+      }
+    }
+
+    const text = ownText(el);
+    if (style.backgroundImage.includes('gradient(')) {
+      const onText = style.backgroundClip === 'text' || style.webkitBackgroundClip === 'text';
+      tells[onText ? 'gradientText' : 'gradientFill'].push([el]);
+    }
+    if (text && style.textTransform === 'uppercase' && num(style.letterSpacing) > 0) tells.spacedUppercase.push([el]);
+    if (borders[3] >= 2 && borders[3] >= 2 * Math.max(borders[0], borders[1], borders[2], 0.5)) tells.leftAccent.push([el]);
+    if ((framed || filled) && box.width >= 120 && box.height >= 40) {
+      for (const pseudo of ['::before', '::after']) {
+        const part = getComputedStyle(el, pseudo);
+        const width = parseFloat(part.width);
+        if (part.content !== 'none' && part.position === 'absolute' && width >= 2 && width <= 8 && parseFloat(part.height) >= box.height * 0.6) tells.leftAccent.push([el, { pseudo }]);
+      }
+    }
+    if (gridded(style) && box.width * box.height > innerWidth * innerHeight * 0.4) tells.gridBackground.push([el]);
+    if ((framed || filled) && radius > 0 && box.width >= 24 && box.width <= 72 && Math.abs(box.width - box.height) <= 2 && !el.matches(interactive)
+      && el.childElementCount === 1 && el.firstElementChild.matches('svg, img, i') && !el.innerText?.trim()
+      && el.nextElementSibling?.innerText?.trim() && el.nextElementSibling.getBoundingClientRect().top >= box.bottom) tells.iconTile.push([el]);
+    if (text && onlyEmoji.test(text) && /\p{Emoji_Presentation}|\ufe0f/u.test(text) && num(style.fontSize) >= 16) tells.emojiIcon.push([el]);
+    if (/(^|\s)[·•](\s|$)/.test(text)) tells.middleDot.push([el]);
+    if (/[→←↗➜➔]/.test(text)) tells.arrowGlyph.push([el]);
+    if (style.animationName !== 'none' && style.animationIterationCount.includes('infinite')) tells.infiniteAnimation.push([el]);
+    if (style.transitionProperty === 'all' && parseFloat(style.transitionDuration) > 0) tells.transitionAll.push([el]);
+  }
+
+  const headings = shown.filter((el) => /^H[1-6]$/.test(el.tagName));
+  const skipped = [];
+  const crowded = [];
+  headings.forEach((el, index) => {
+    // 标题离上一段比离自己的内容还近。
+    const siblings = [...(parentOf(el)?.children || [])].filter((item) => item === el || isVisible(item));
+    const previous = siblings[siblings.indexOf(el) - 1]?.getBoundingClientRect();
+    const after = siblings[siblings.indexOf(el) + 1]?.getBoundingClientRect();
+    const self = ownText(el) ? textBox(el) : el.getBoundingClientRect();
+    const gapAbove = previous ? self.top - previous.bottom : 0;
+    const gapBelow = after ? after.top - self.bottom : 0;
+    if (previous && after && gapAbove >= 0 && gapBelow - gapAbove >= 12 && gapAbove < gapBelow * 0.75) crowded.push([el, { above: Math.round(gapAbove), below: Math.round(gapBelow) }]);
+    // 一句标题里单独一个词换了颜色或斜体。
+    const words = [...el.querySelectorAll('span, em, i, b, strong, mark')].filter((item) => item.innerText?.trim() && css(item).display.startsWith('inline') && !item.closest('a, button'));
+    if (ownText(el).length >= 2 && words.some((item) => css(item).color !== css(el).color || css(item).fontStyle !== css(el).fontStyle || css(item).backgroundImage !== 'none')) tells.accentWord.push([el]);
+    const level = Number(el.tagName[1]);
+    const before = index > 0 ? Number(headings[index - 1].tagName[1]) : level;
+    if (level > before + 1) skipped.push([el, { after: `H${before}` }]);
+    const above = el.previousElementSibling;
+    const text = above && isVisible(above) ? above.innerText.trim() : '';
+    if (text && text.length <= 30 && !text.includes('\n') && !above.matches('nav, a, button, time, img, svg, h1, h2, h3, h4, h5, h6')
+      && above.getBoundingClientRect().bottom <= el.getBoundingClientRect().top + 1 && above.getBoundingClientRect().height <= 28
+      && num(css(above).fontSize) <= Math.min(14, num(css(el).fontSize) * 0.75)) tells.kicker.push([above, { heading: el.innerText.trim().slice(0, 24) }]);
+  });
+  const images = shown.filter((el) => el.tagName === 'IMG');
+  const brokenImages = images.filter((el) => el.complete && el.naturalWidth === 0).map((el) => [el]);
+  const noAlt = images.filter((el) => !el.hasAttribute('alt') && !/^(presentation|none)$/.test(el.getAttribute('role') || '')).map((el) => [el]);
+
+  // 列表密度：找出重复的行，从上到下最多列三组。行高取中位数，另给首屏能完整看到的行数和第一行的起始高度。
+  const rowGroups = new Map();
+  const stackGaps = tally();
+  const siblings = new Map();
+  for (const el of shown) {
+    const parent = parentOf(el);
+    if (!parent || el instanceof SVGElement || ['absolute', 'fixed'].includes(css(el).position)) continue;
+    const box = el.getBoundingClientRect();
+    const last = siblings.get(parent);
+    if (last && box.top >= last.bottom - 0.5) {
+      const distance = Math.round(box.top - last.bottom);
+      if (distance > 0 && distance <= 96) stackGaps.add(distance, el);
+    }
+    siblings.set(parent, box);
+    if (box.width < viewWidth * 0.4 || box.height < 16 || box.height > 400) continue;
+    if (!rowGroups.has(parent)) rowGroups.set(parent, new Map());
+    const byTag = rowGroups.get(parent);
+    byTag.set(el.tagName, [...(byTag.get(el.tagName) || []), { el, top: box.top + scrollY, height: box.height }]);
+  }
+  const lists = [];
+  for (const byTag of rowGroups.values()) {
+    for (const rows of byTag.values()) {
+      const heights = rows.map((row) => row.height).sort((a, b) => a - b);
+      const median = heights[Math.floor(heights.length / 2)];
+      const similar = rows.filter((row) => Math.abs(row.height - median) <= median * 0.35);
+      if (similar.length < 5 || similar.length < rows.length * 0.6) continue;
+      lists.push({
+        row: selector(similar[0].el),
+        rows: similar.length,
+        rowHeight: Math.round(median),
+        firstRowTop: Math.round(similar[0].top),
+        fullyVisibleInFirstScreen: similar.filter((row) => row.top + row.height <= innerHeight).length,
+      });
+    }
+  }
+  lists.sort((a, b) => a.firstRowTop - b.firstRowTop);
+
+  // 折叠标题没有箭头：summary 设成 flex、grid 或去掉列表样式后，浏览器自带的箭头会消失。
+  const plainSummaries = shown.filter((el) => {
+    if (el.tagName !== 'SUMMARY' || (css(el).display === 'list-item' && css(el).listStyleType !== 'none')) return false;
+    const drawn = ['::before', '::after'].some((pseudo) => !['none', 'normal'].includes(getComputedStyle(el, pseudo).content));
+    return !drawn && !el.querySelector('svg, img, i, [class*="icon" i], [class*="chevron" i], [class*="arrow" i]');
+  }).map((el) => [el]);
+  const rails = shown.filter((el) => el.matches('nav, aside, [role="navigation"], [class*="sidebar" i], [class*="sider" i], [data-sidebar]'))
+    .map((el) => ({ el, box: el.getBoundingClientRect() }))
+    .filter(({ box }) => box.height >= innerHeight * 0.6 && box.width >= 44 && box.width <= 420 && (box.left <= 1 || box.right >= viewWidth - 1));
+  const sidebar = rails.length ? { width: Math.round(rails[0].box.width), side: rails[0].box.left <= 1 ? 'left' : 'right' } : undefined;
+  const viewportMeta = document.querySelector('meta[name="viewport"]')?.content || '';
+  const bodySize = sizes.top(1).items[0]?.value;
+  const largest = Math.max(0, ...headings.map((el) => num(css(el).fontSize)));
+
+  // 去掉空的分组，减少输出。
+  const prune = (value) => {
+    if (Array.isArray(value)) return value.map(prune);
+    if (!value || typeof value !== 'object') return value;
+    if (value.total === 0 || value.distinct === 0) return undefined;
+    const entries = Object.entries(value).map(([key, item]) => [key, prune(item)])
+      .filter(([, item]) => item !== undefined && item !== null && !(Array.isArray(item) && item.length === 0) && !(typeof item === 'object' && !Array.isArray(item) && Object.keys(item).length === 0));
+    return Object.fromEntries(entries);
+  };
+
+  const fails = contrastFails.top();
+  return prune({
+    page: { path: location.pathname, title: document.title || '没有标题', lang: document.documentElement.lang || '没有写', viewport: `${innerWidth}x${innerHeight}`, height: document.documentElement.scrollHeight, elements: shown.length, zoomBlocked: /user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0+)?(?![.\d])/.test(viewportMeta) || undefined },
+    density: { lists: lists.slice(0, 3), sidebar },
+    overflow: { x: Math.max(0, overflowX), offenders: listed(offenders) },
+    onScreen: page?.expected ? onScreen : undefined,
+    missingText: { total: missing.reduce((sum, item) => sum + item.count, 0), items: missing.slice(0, CAP) },
+    clippedText: clipped.length ? { ...listed(clipped), withoutTitleOrLabel: clippedSilently } : undefined,
+    spilledText: listed(spilled),
+    coveredText: listed(covered),
+    invisibleText: listed(invisible),
+    leftovers: listed(leftovers),
+    crampedText: listed(cramped),
+    readability: { longLines: listed(longLines), tightLines: listed(tightLines), squeezed: listed(squeezed), justified: listed(justified), trackedText: listed(tracked), skippedHeadings: listed(skipped), crowdedHeadings: listed(crowded) },
+    contrast: { failing: { distinct: fails.distinct, items: fails.items.map((item) => ({ ...item, ...contrastDetail.get(item.value) })) }, notMeasured: contrastUnknown || undefined },
+    brokenImages: listed(brokenImages),
+    imagesWithoutAlt: listed(noAlt),
+    headings: headings.slice(0, 20).map((el) => `${el.tagName} ${num(css(el).fontSize)}px/${css(el).fontWeight} ${el.innerText.trim().slice(0, 30)}`),
+    type: { largestHeadingToBody: largest && bodySize ? num(largest / bodySize) : undefined, sizes: sizes.top(), weights: weights.top(), families: families.top(6) },
+    textColors: textColors.top(),
+    controls: { buttonHeights: buttonHeights.top(), buttonFills: buttonFills.top(), fieldHeights: fieldHeights.top(), under24px: listed(small), unnamed: listed(unnamed), placeholderOnly: listed(placeholderOnly), faintPlaceholder: listed(faintPlaceholder), faintFieldEdge: listed(faintEdge), cutOff: listed(cutOff), summaryWithoutArrow: listed(plainSummaries), fieldTextUnder16: listed(smallFields) },
+    shape: { radii: radii.top(), shadows: shadows.top(6), nestedCards: listed(nested) },
+    spacing: { stackGaps: stackGaps.top(10), paddingOffGrid4: offGrid.top(8) },
+    tells: Object.fromEntries(Object.entries(tells).map(([key, items]) => [key, listed(items)])),
+  });
+}

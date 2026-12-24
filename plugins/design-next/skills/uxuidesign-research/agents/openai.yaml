@@ -1,0 +1,5 @@
+interface:
+  display_name: "Design Research"
+  short_description: "Study how good products solve one interface problem."
+policy:
+  allow_implicit_invocation: false

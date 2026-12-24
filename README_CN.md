@@ -63,6 +63,7 @@ plugins/
   codex-next/                      # 可安装的 skills 插件
   agents-md-builder/               # AGENTS.md 分层设计独立插件
   adlc-next/                       # 软件任务委托插件
+  design-next/                     # 产品界面设计、评审与打磨插件
   computer-use-on-demand/          # 供本地 MCP 客户端使用的 macOS 桌面桥接器
   visual-brainstorming/            # 显式 opt-in 的本地视觉比较插件
 
@@ -196,6 +197,18 @@ codex plugin add adlc-next@codex-is-all-you-need
 
 skill 列表、任务文件和调用边界见
 [plugins/adlc-next/README.md](plugins/adlc-next/README.md)。
+
+Design Next 是用于设计和改进产品界面的独立插件：做新页面（有设计稿时照稿还原），评审渲染出来的页面，
+逐轮打磨，做出几个方向供选择，研究好产品怎么解决同一个问题，检查真实状态和极端数据，处理动效，并把
+零散样式整理成 `DESIGN.md`。各个 skill 由命令启动，只有不改代码的 `uxuidesign-review` 会在明确要求评价界面时
+自行启动：
+
+```bash
+codex plugin add design-next@codex-is-all-you-need
+```
+
+skill 列表、正反例子和页面脚本用法见
+[plugins/design-next/README.md](plugins/design-next/README.md)。
 
 Computer Use On Demand 让 ZCode 和 Antigravity CLI 按需调用 macOS 上 ChatGPT 桌面版提供的 Computer Use 运行时。在 Codex 中运行以下命令可安装配置指导 Skill。
 

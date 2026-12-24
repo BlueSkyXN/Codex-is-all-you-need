@@ -1,0 +1,347 @@
+<!doctype html>
+<!--
+  完整范例：一个能用的列表页，照 uxuidesign-build 的步骤做成。直接用浏览器打开，数据是编的，操作只存在当前标签页。
+
+  动手前写的四行
+    给谁，来做什么：设备主管，每天早上把点检发现的异常派给人
+    最先看到：还没派人的异常，严重的排在最上面
+    主操作：指派
+    数据：几十条；设备名最长 20 字；描述和车间会缺
+
+  地址后面加 ?state= 看其他状态
+    loading 加载中    fail 列表没取到，点重试恢复    done 都派完了    savefail 提交失败一次
+
+  第一版写完后，拿 components.md 第 6 节、state-patterns.md 第 2 节逐条对照，补了四处：
+    批量选择时停用每行的“指派”；骨架带上表头；标出当前按哪一列排；指派完这一行消失，焦点移到下一行
+
+  可以借用的写法：draw() 里的跨页选择，submit() 里的提交过程，moveFocus()，when() 的时间换算
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点检异常</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root { --ink: #1b1f24; --muted: #59636e; --line: #dde1e6; --edge: #8a929c; --soft: #f4f6f8; --accent: #1f5fbf; --danger: #b3261e; --warn: #9a4b00; }
+  html { scrollbar-gutter: stable; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 14px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  main { max-width: 1200px; margin: 0 auto; padding: 24px; }
+  h1 { margin: 0; font-size: 20px; line-height: 1.3; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; white-space: nowrap; cursor: pointer; }
+  .button.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
+  .link { min-height: 24px; padding: 0 4px; border: 0; background: none; color: var(--accent); white-space: nowrap; cursor: pointer; }
+  .spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: turn 0.8s linear infinite; }
+  @keyframes turn { to { transform: rotate(1turn); } }
+
+  .tabs { display: flex; gap: 24px; margin-top: 16px; border-bottom: 1px solid var(--line); }
+  .tabs a { margin-bottom: -1px; padding: 8px 0; border-bottom: 2px solid transparent; color: var(--muted); text-decoration: none; }
+  .tabs a[aria-current] { border-color: var(--accent); color: var(--ink); }
+  /* 筛选条和批量操作栏一样高，互相替换时表格不动 */
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 64px; padding: 16px 0; }
+  .bar .primary { margin-inline-start: auto; }
+  .field { height: 32px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 6px; background: #fff; }
+  #search { width: 240px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { height: 32px; padding: 0 12px; color: var(--muted); font-size: 12px; font-weight: 400; text-align: start; white-space: nowrap; }
+  th button { padding: 0; border: 0; background: none; font-size: 12px; min-height: 24px; cursor: pointer; }
+  th[aria-sort] button { color: var(--ink); } th[aria-sort] button::after { content: " ↓"; }
+  td { height: 48px; padding: 0 12px; border-top: 1px solid var(--line); }
+  tr > :first-child { width: 32px; padding-inline: 0 8px; }
+  tr > :last-child { padding-inline-end: 0; text-align: end; }
+  .what { width: 45%; max-width: 0; } .what > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .when { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  .check { display: grid; place-items: center; width: 24px; height: 24px; } .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+  .level { white-space: nowrap; } .level svg { margin-inline-end: 4px; vertical-align: -2px; }
+  .level.high { color: var(--danger); } .level.mid { color: var(--warn); } .level.low { color: var(--muted); }
+  .phone-only { display: none; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 0; color: var(--muted); font-variant-numeric: tabular-nums; } .foot div { display: flex; gap: 8px; }
+  .message { padding: 48px 0; text-align: center; } .message p { margin: 4px 0 16px; color: var(--muted); }
+  .bone { display: block; height: 14px; border-radius: 4px; background: #e6e9ee; }
+
+  dialog { width: 520px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); padding: 24px; border: 1px solid var(--line); border-radius: 12px; color: inherit; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+  dialog h2 { margin: 0 0 20px; font-size: 16px; }
+  form { display: grid; gap: 12px; }
+  .item { display: grid; gap: 4px; } .item .field { width: 100%; } .item .short { width: 180px; } .item textarea { height: 72px; padding: 6px 10px; resize: vertical; }
+  .item [aria-invalid] { border-color: var(--danger); }
+  .wrong { min-height: 18px; margin: 0; color: var(--danger); font-size: 12px; } /* 预留一行，出现时不把按钮往下推 */
+  .failed { margin: 0; color: var(--danger); }
+  form footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; } form footer > :first-child { margin-inline-end: auto; }
+  .toast { position: fixed; inset-inline: 0; bottom: 24px; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px); margin: 0 auto; padding: 8px 16px; border-radius: 8px; background: var(--ink); color: #fff; } .toast .link { color: #a9c8ff; }
+
+  @media (hover: hover) { .button:hover { background: var(--soft); } .button.primary:hover { background: #184f9f; } tbody tr:hover { background: var(--soft); } }
+  @media (max-width: 720px) {
+    main { padding: 16px; }
+    #search { flex: 1 1 136px; min-width: 0; } /* 136px 刚好放下占位文字，不够时自己占一行 */
+    .field { height: 40px; font-size: 16px; } /* 小于 16px 时 iOS 会放大整页 */
+    .button, .link { min-height: 44px; }
+    thead { display: none; } /* 排序改用筛选条里的下拉。只把表头缩到看不见，按 Tab 还会停在里面的按钮上 */
+    tbody tr { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+    tbody td, tbody tr > :first-child, tbody .what { display: block; width: auto; max-width: none; height: auto; padding: 0; border: 0; }
+    tbody tr > :first-child { grid-row: 1 / 3; } tbody .act { grid-area: 1 / 3 / 3; align-self: center; }
+    .what > div { white-space: normal; } tbody .rank { grid-area: 2 / 2; display: flex; flex-wrap: wrap; column-gap: 12px; } .phone-only { display: revert; white-space: nowrap; }
+    tbody .shop, tbody .when { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>点检异常</h1>
+  <nav class="tabs" aria-label="按进度查看"><a href="?tab=todo">待指派 <span id="todo"></span></a><a href="?tab=doing">处理中 <span id="doing"></span></a></nav>
+  <div class="bar" id="filters">
+    <input class="field" id="search" type="search" placeholder="搜设备或描述" aria-label="搜设备或描述">
+    <select class="field phone-only" id="order" aria-label="排序"><option value="level">按严重程度排</option><option value="at">按发现时间排</option></select>
+    <select class="field" id="shop" aria-label="车间"><option value="">全部车间</option></select>
+    <select class="field" id="level" aria-label="严重程度"><option value="">全部严重程度</option></select>
+    <button class="link" id="clear" hidden>清除筛选</button>
+  </div>
+  <div class="bar" id="bulk" hidden>
+    <span id="picked" role="status"></span>
+    <button class="link" id="all"></button>
+    <button class="link" id="none">清空</button>
+    <button class="button primary" id="assign">指派…</button>
+  </div>
+  <div id="list" tabindex="-1"></div>
+</main>
+
+<dialog id="dialog" aria-labelledby="title">
+  <h2 id="title"></h2>
+  <form id="form" novalidate>
+    <div class="item"><label for="who">责任人</label><select class="field" id="who" aria-describedby="who-wrong"><option value="">选择</option><option>李伟</option><option>张敏</option><option>阿卜杜热合曼·麦麦提</option></select><p class="wrong" id="who-wrong"></p></div>
+    <div class="item"><label for="due">处理期限</label><input class="field short" id="due" type="date" aria-describedby="due-wrong"><p class="wrong" id="due-wrong"></p></div>
+    <div class="item"><label for="note">说明（选填）</label><textarea class="field" id="note"></textarea></div>
+    <p class="failed" id="failed" role="alert" hidden>没有指派成功，检查网络后重试。填的内容还在。</p>
+    <footer id="actions"><span></span><button type="button" class="button" id="cancel">取消</button><button class="button primary" id="ok"></button></footer>
+    <footer id="leave" hidden><span>放弃填写的内容？</span><button type="button" class="button" id="stay">继续填写</button><button type="button" class="button" id="drop">放弃</button></footer>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const state = params.get('state');
+  const PAGE = 20;
+  const NOW = new Date('2026-12-24T09:12:00+08:00');   // 范例固定在这一刻，真实页面用 new Date()
+  const LEVELS = ['严重', '一般', '轻微'];
+  const SHOPS = ['总装车间', '冲压车间', '涂装车间', '注塑车间'];
+
+  // 数据：长名称、缺描述、缺车间都有。同一台设备始终在同一个车间
+  const MACHINES = [
+    ['液压机 3 号', '冲压车间', ['油温超过 65℃', '漏油', '急停按钮失灵']],
+    ['注塑机 A-07', '注塑车间', ['压力表读数不稳，停机重启后恢复，已连续三天出现', '防护罩螺栓缺失两颗']],
+    ['传送带驱动电机', '总装车间', ['异响', '外壳烫手']],
+    ['高精度三坐标测量仪（二期扩建线体专用）', '总装车间', ['', '校准证书 12-20 到期']],
+    ['空压机', '', ['压力上不去', '异响']],
+    ['喷涂机器人 R2', '涂装车间', ['喷嘴堵塞', '急停按钮失灵']],
+  ];
+  const sample = () => Array.from({ length: 59 }, (_, i) => {
+    const [machine, shop, problems] = MACHINES[(i * 5 + (i >> 3)) % MACHINES.length];
+    return { id: 1000 + i, machine, shop, problem: problems[(i >> 1) % problems.length], level: LEVELS[i % 8 === 0 ? 0 : i % 3 === 0 ? 1 : 2], at: NOW - (i * i * 7 + 4) * 6e4, owner: i > 46 ? ['李伟', '张敏'][i % 2] : '' };
+  });
+  const rows = state === 'done' ? sample().filter((row) => row.owner) : JSON.parse(sessionStorage.getItem('rows') || 'null') || sample();
+  const save = () => { if (state !== 'done') sessionStorage.setItem('rows', JSON.stringify(rows)); };
+
+  // 筛选、排序、页码都写进地址，刷新后还在
+  const tab = params.get('tab') === 'doing' ? 'doing' : 'todo';
+  let page = Number(params.get('page')) || 1;
+  let sort = params.get('sort') === 'at' ? 'at' : 'level';
+  let broken = state === 'fail';
+  const picked = new Set();
+  SHOPS.forEach((name) => $('shop').add(new Option(name)));
+  LEVELS.forEach((name) => $('level').add(new Option(name)));
+  for (const key of ['search', 'shop', 'level']) $(key).value = params.get(key) || '';
+  const remember = () => {
+    const next = new URLSearchParams({ tab });
+    for (const [key, value] of [['state', state], ['search', $('search').value], ['shop', $('shop').value], ['level', $('level').value], ['sort', sort === 'at' && 'at'], ['page', page > 1 && page]]) if (value) next.set(key, value);
+    history.replaceState(null, '', `?${next}`);
+  };
+
+  const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const two = (n) => String(n).padStart(2, '0');
+  const full = (time) => { const d = new Date(time); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`; };
+  const when = (time) => {
+    const minutes = Math.round((NOW - time) / 6e4);
+    const days = Math.round((new Date(NOW).setHours(0, 0, 0, 0) - new Date(time).setHours(0, 0, 0, 0)) / 864e5);
+    if (minutes < 1) return '刚刚';
+    if (minutes < 60) return `${minutes} 分钟前`;
+    if (days === 0) return full(time).slice(11);
+    if (days === 1) return `昨天 ${full(time).slice(11)}`;
+    return full(time).slice(new Date(time).getFullYear() === NOW.getFullYear() ? 5 : 0);
+  };
+  // 严重程度：形状、颜色、文字三样都有
+  const SHAPE = { 严重: ['high', '<path d="M8 1.5 15 14H1z" fill="currentColor"/>'], 一般: ['mid', '<circle cx="8" cy="8" r="5" fill="currentColor"/>'], 轻微: ['low', '<circle cx="8" cy="8" r="4.25" fill="none" stroke="currentColor" stroke-width="1.5"/>'] };
+  const level = (name) => `<span class="level ${SHAPE[name][0]}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">${SHAPE[name][1]}</svg>${name}</span>`;
+
+  const mine = () => rows.filter((row) => (tab === 'todo') === !row.owner);
+  const matching = () => {
+    const word = $('search').value.trim().toLowerCase();
+    return mine().filter((row) => (!word || (row.machine + row.problem).toLowerCase().includes(word)) && (!$('shop').value || row.shop === $('shop').value) && (!$('level').value || row.level === $('level').value))
+      .sort((a, b) => (sort === 'level' && LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level)) || b.at - a.at);
+  };
+  const say = (title, text, button, act) => {
+    $('list').innerHTML = `<div class="message"><strong>${title}</strong><p>${text}</p>${button ? `<button class="button">${button}</button>` : ''}</div>`;
+    if (button) $('list').querySelector('button').onclick = act;
+  };
+  const head = (extra = '') => `<thead><tr><th>${extra}</th><th scope="col">设备和异常</th><th scope="col" ${sort === 'level' ? 'aria-sort="descending"' : ''}><button data-sort="level">严重程度</button></th><th scope="col">车间</th><th scope="col" ${sort === 'at' ? 'aria-sort="descending"' : ''}><button data-sort="at">发现时间</button></th><th scope="col">${tab === 'todo' ? '操作' : '责任人'}</th></tr></thead>`;
+
+  function draw() {
+    $('todo').textContent = broken ? '' : rows.filter((row) => !row.owner).length;   // 没取到时不写数字
+    $('doing').textContent = broken ? '' : rows.filter((row) => row.owner).length;
+    $('filters').hidden = picked.size > 0;
+    $('bulk').hidden = picked.size === 0;
+    if (broken) return say('暂时没有加载出来', '异常记录没有丢失，稍后再试。', '重试', () => { broken = false; draw(); });
+    $('order').value = sort;
+    const list = matching();
+    const pages = Math.max(1, Math.ceil(list.length / PAGE));
+    page = Math.min(page, pages);
+    remember();                                                              // 没有结果时也写进地址，刷新后还是这次的条件
+    const terms = [$('search').value && `“${escape($('search').value)}”`, $('shop').value, $('level').value].filter(Boolean);
+    $('clear').hidden = !terms.length;
+    if (!mine().length) return tab === 'todo' ? say('都派完了', '新的异常会出现在这里。') : say('没有正在处理的异常', '指派之后会出现在这里。');
+    if (!list.length) return say('没有符合条件的异常', `条件：${terms.join('、')}`, '清除筛选', clear);
+
+    const shown = list.slice((page - 1) * PAGE, page * PAGE);
+    const here = shown.filter((row) => picked.has(row.id)).length;
+    $('list').innerHTML = `<table>${head(tab === 'todo' ? '<label class="check"><input type="checkbox" id="head" aria-label="选择本页"></label>' : '')}<tbody>${shown.map((row) => `
+      <tr><td>${tab === 'todo' ? `<label class="check"><input type="checkbox" value="${row.id}" ${picked.has(row.id) ? 'checked' : ''} aria-label="选择 ${escape(row.machine)}"></label>` : ''}</td>
+        <td class="what"><div title="${escape(row.machine)} ${escape(row.problem)}"><strong>${escape(row.machine)}</strong> <span class="muted">${escape(row.problem) || '未填写描述'}</span></div></td>
+        <td class="rank">${level(row.level)}${row.shop && `<span class="phone-only muted">${row.shop}</span>`}<span class="phone-only muted">${when(row.at)}</span></td>
+        <td class="shop">${row.shop || '—'}</td>
+        <td class="when"><time datetime="${new Date(row.at).toISOString()}" title="${full(row.at)}">${when(row.at)}</time></td>
+        <td class="act">${tab === 'todo' ? `<button class="link" data-id="${row.id}" ${picked.size ? 'style="visibility: hidden"' : ''} aria-label="指派 ${escape(row.machine)}">指派</button>` : escape(row.owner)}</td></tr>`).join('')}</tbody></table>
+      <div class="foot"><span>第 ${(page - 1) * PAGE + 1} 到 ${(page - 1) * PAGE + shown.length} 条，共 ${list.length} 条</span>${pages > 1 ? `<div><button class="button" data-step="-1" aria-disabled="${page === 1}">上一页</button><button class="button" data-step="1" aria-disabled="${page === pages}">下一页</button></div>` : ''}</div>`;
+
+    // 表头复选框只管本页；选满后给出“选择全部”
+    if ($('head')) {
+      $('head').checked = here === shown.length;
+      $('head').indeterminate = here > 0 && here < shown.length;
+      $('head').onchange = (event) => { shown.forEach((row) => (event.target.checked ? picked.add(row.id) : picked.delete(row.id))); draw(); $('head').focus(); };
+      const everything = picked.size === list.length;
+      $('picked').textContent = everything ? `已选全部 ${picked.size} 条` : picked.size === here && here === shown.length ? `已选本页 ${here} 条` : `已选 ${picked.size} 条`;
+      $('all').hidden = everything;
+      $('all').textContent = `选择全部 ${list.length} 条`;
+      $('all').onclick = () => { list.forEach((row) => picked.add(row.id)); draw(); $('assign').focus(); };
+    }
+  }
+
+  $('list').addEventListener('change', (event) => {
+    if (!event.target.value || event.target.id === 'head') return;
+    const id = Number(event.target.value);
+    event.target.checked ? picked.add(id) : picked.delete(id);
+    draw();
+    $('list').querySelector(`input[value="${id}"]`)?.focus();
+  });
+  $('list').addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (button?.dataset.id) open([Number(button.dataset.id)]);
+    if (button?.dataset.sort) { sort = button.dataset.sort; page = 1; draw(); $('list').querySelector(`[data-sort="${sort}"]`).focus(); }
+    if (button?.dataset.step && button.getAttribute('aria-disabled') !== 'true') { page += Number(button.dataset.step); draw(); scrollTo(0, 0); $('list').querySelector(`[data-step="${button.dataset.step}"]`)?.focus({ preventScroll: true }); }
+  });
+
+  // 筛选改变后回到第一页，并清掉之前的选择
+  const refilter = () => { page = 1; picked.clear(); draw(); };
+  const clear = () => { $('search').value = $('shop').value = $('level').value = ''; refilter(); $('search').focus(); };
+  let typing;
+  $('search').oninput = () => { clearTimeout(typing); typing = setTimeout(refilter, 250); };
+  $('shop').onchange = $('level').onchange = refilter;
+  $('order').onchange = () => { sort = $('order').value; page = 1; draw(); };
+  $('clear').onclick = clear;
+  $('none').onclick = () => { picked.clear(); draw(); ($('head').offsetParent ? $('head') : $('list')).focus(); };   // 窄屏没有表头复选框
+  $('assign').onclick = () => open([...picked]);
+
+  // 指派
+  let target = [];
+  let sending = false;
+  let unlucky = state === 'savefail';
+  const today = full(NOW).slice(0, 10);
+  const mark = (id, text) => { $(`${id}-wrong`).textContent = text; text ? $(id).setAttribute('aria-invalid', 'true') : $(id).removeAttribute('aria-invalid'); return !text; };
+  const rules = {
+    who: () => mark('who', $('who').value ? '' : '选择责任人'),
+    due: () => mark('due', !$('due').value ? '填写处理期限' : $('due').value < today ? `处理期限不能早于今天 ${today}` : ''),
+  };
+  for (const id of ['who', 'due']) {
+    $(id).onblur = () => { if ($(id).value) rules[id](); };                 // 离开填过的字段时校验
+    $(id).oninput = () => { if ($(id).hasAttribute('aria-invalid')) rules[id](); };   // 已经报错的边改边消
+  }
+  function open(ids) {
+    target = ids;
+    $('form').reset();
+    $('due').value = '2026-12-26';
+    mark('who', ''); mark('due', '');
+    $('failed').hidden = $('leave').hidden = true;
+    $('actions').hidden = false;
+    $('title').textContent = ids.length > 1 ? `指派 ${ids.length} 条异常` : `指派“${rows.find((row) => row.id === ids[0]).machine}”的异常`;
+    $('ok').textContent = ids.length > 1 ? `指派 ${ids.length} 条` : '指派';
+    $('dialog').showModal();
+  }
+  // 填过内容再关闭，先问一句
+  const leave = () => {
+    if (sending) return;
+    if (!$('who').value && !$('note').value) return $('dialog').close();
+    $('actions').hidden = true; $('leave').hidden = false; $('stay').focus();
+  };
+  $('cancel').onclick = leave;
+  $('dialog').oncancel = (event) => { event.preventDefault(); leave(); };
+  $('stay').onclick = () => { $('leave').hidden = true; $('actions').hidden = false; $('ok').focus(); };
+  $('drop').onclick = () => $('dialog').close();
+
+  $('form').onsubmit = (event) => { event.preventDefault(); submit(); };
+  async function submit() {
+    if (sending) return;                                                     // 忽略重复点击
+    const good = [rules.who(), rules.due()];
+    if (!good.every(Boolean)) return $(good[0] ? 'due' : 'who').focus();     // 焦点移到第一个错误
+    sending = true;
+    $('failed').hidden = true;
+    const label = $('ok').textContent;
+    $('ok').setAttribute('aria-disabled', 'true');
+    $('ok').innerHTML = `<span class="spin" aria-hidden="true"></span>${label}`;
+    await new Promise((done) => setTimeout(done, 600));                      // 换成真实请求
+    sending = false;
+    $('ok').removeAttribute('aria-disabled');
+    $('ok').textContent = label;
+    if (unlucky) { unlucky = false; $('failed').hidden = false; return; }
+    const owner = $('who').value;
+    const next = nextAfter(target);
+    target.forEach((id) => { rows.find((row) => row.id === id).owner = owner; picked.delete(id); });
+    save();
+    $('dialog').close();
+    draw();
+    moveFocus(next);
+    notify(`已指派 ${target.length} 条给 ${owner}`, [...target]);
+  }
+  // 处理完的那几行会消失，焦点移到下一行，免得掉回页面开头
+  const nextAfter = (ids) => { const list = matching().map((row) => row.id); const last = Math.max(...ids.map((id) => list.indexOf(id))); return list.slice(last + 1).concat(list).find((id) => !ids.includes(id)); };
+  const moveFocus = (id) => ($('list').querySelector(`[data-id="${id}"]`) || $('list')).focus();
+
+  let timer;
+  const toast = $('toast');
+  // 鼠标或键盘焦点停在提示条上时不消失，离开后重新计时。focusin、focusout 没有对应的 on 属性，要用 addEventListener
+  const countdown = () => { clearTimeout(timer); if (!toast.matches(':hover, :focus-within')) timer = setTimeout(() => { toast.hidden = true; }, 8000); };
+  for (const name of ['mouseenter', 'mouseleave', 'focusin', 'focusout']) toast.addEventListener(name, countdown);
+  function notify(text, ids) {
+    toast.innerHTML = `${escape(text)} <button class="link">撤销</button>`;
+    toast.hidden = false;
+    toast.querySelector('button').onclick = () => { ids.forEach((id) => { rows.find((row) => row.id === id).owner = ''; }); save(); toast.hidden = true; draw(); moveFocus(ids[0]); };
+    countdown();
+  }
+
+  for (const link of document.querySelectorAll('.tabs a')) if (link.search.includes(tab)) link.setAttribute('aria-current', 'page');
+  if (state === 'loading') {
+    const bone = (width) => `<span class="bone" style="width: ${width}"></span>`;
+    $('list').innerHTML = `<table aria-busy="true">${head()}<tbody>${`<tr><td></td><td class="what">${bone('70%')}</td><td class="rank">${bone('48px')}</td><td class="shop">${bone('56px')}</td><td class="when">${bone('72px')}</td><td class="act"></td></tr>`.repeat(12)}</tbody></table>`;
+  } else {
+    draw();
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "name": "design-next",
+  "version": "0.1.0",
+  "description": "Interface design skills that build, review, polish, explore, research, stress-test, animate, and systematize product UI, with a source-backed rule library, rendered good and bad examples, and page measurement scripts.",
+  "author": {
+    "name": "BlueSkyXN",
+    "url": "https://github.com/BlueSkyXN"
+  },
+  "homepage": "https://github.com/BlueSkyXN/Codex-is-all-you-need/tree/main/plugins/design-next",
+  "repository": "https://github.com/BlueSkyXN/Codex-is-all-you-need",
+  "license": "GPL-3.0-only",
+  "keywords": [
+    "skills",
+    "design",
+    "ui",
+    "ux",
+    "design-system"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Design Next",
+    "shortDescription": "Build, review, polish, and systematize product UI.",
+    "longDescription": "Design Next packages eight skills for product interfaces. Seven run only on their command; review can also start when you ask for a judgment on an interface, and it never changes code. build makes a new page or component, following a design file when there is one; review finds problems and reports them with positions and measured values; explore builds two or three structurally different directions to choose from; research studies how good products solve one problem and gives one recommendation, or explains how a site or effect was built; polish improves an interface round by round; states checks real states, worst-case data, widths, phones, and keyboard use; motion decides whether something should move and builds, fixes, or removes it; system extracts rules into DESIGN.md and merges one-off styles. They share one rule library with rendered good and bad examples, eight style specimens, a table that settles conflicting advice, and two read-only page scripts.",
+    "developerName": "BlueSkyXN",
+    "category": "Productivity",
+    "capabilities": [
+      "Skills",
+      "Workflow"
+    ],
+    "defaultPrompt": [
+      "Use $design-next:uxuidesign-build to make an order list page that fits this project.",
+      "Use $design-next:uxuidesign-review to find what is wrong with this page.",
+      "Use $design-next:uxuidesign-polish to polish this interface until it is right."
+    ],
+    "brandColor": "#0E7490",
+    "websiteURL": "https://github.com/BlueSkyXN/Codex-is-all-you-need"
+  }
+}

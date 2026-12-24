@@ -1,0 +1,206 @@
+<!doctype html>
+<!--
+  风格样张：同一个页面、同样的内容，用八种风格画出来，用来和用户一起挑感觉。
+  直接用浏览器打开。方向键或上方按钮切换，地址里的 style 参数记住当前风格。
+  颜色、字体都是示意，选定之后换成产品自己的。每种风格“靠什么做到”见 ../references/styles.md。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>风格样张</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: #e9eaec; color: #1b1d20; font: 14px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+
+  /* 挑选器：外观保持中性，不属于任何一种风格 */
+  .picker { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; padding: 10px 16px; background: #1b1d20; color: #fff; }
+  .picker [role="radiogroup"] { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .picker button { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: #c6cad0; font: inherit; cursor: pointer; }
+  .picker button:hover { color: #fff; }
+  .picker button[aria-checked="true"] { background: #fff; color: #1b1d20; }
+  .picker button:focus-visible { outline: 2px solid #8ec5ff; outline-offset: -2px; }
+  .picker p { margin: 0; color: #c6cad0; }
+
+  /* 样张：所有风格共用同一份结构，只改变量和少量规则 */
+  .app {
+    --font: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; --number: var(--font);
+    --title-size: 24px; --title-weight: 600; --tracking: 0;
+    --control: 6px; --card: 8px; --shadow: none; --row: 44px; --gap: 24px; --pad: 16px; --strong: 600;
+    max-width: 1180px; margin: 24px auto; background: var(--page); color: var(--ink); font-family: var(--font);
+  }
+  .top { display: flex; align-items: center; gap: 20px; min-height: 52px; padding: 0 var(--gap); border-bottom: 1px solid var(--line); }
+  .brand { font-weight: var(--strong); }
+  .top a { padding-block: 4px; color: var(--muted); text-decoration: none; }
+  .top a[aria-current] { color: var(--ink); }
+  .who { margin-inline-start: auto; color: var(--muted); }
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: var(--gap); }
+  .head h1 { margin: 0; font-size: var(--title-size); font-weight: var(--title-weight); letter-spacing: var(--tracking); line-height: 1.25; }
+  .head p { margin: 0; color: var(--muted); }
+  .actions { display: flex; gap: 8px; margin-inline-start: auto; }
+  .button { height: 32px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--control); background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+  .button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .button.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+  .sums { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: var(--gap); margin: 0 var(--gap) var(--gap); }
+  .sums div { min-width: 0; }
+  .sums dt { color: var(--muted); }
+  .sums dd { margin: 2px 0 0; font-family: var(--number); font-size: 20px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .sums .lead dd { font-size: 30px; letter-spacing: var(--tracking); font-weight: var(--title-weight); }
+  .sums .note { font-family: var(--font); font-size: 12px; letter-spacing: 0; font-weight: 400; color: var(--muted); }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--gap); padding: 0 var(--gap) var(--gap); align-items: start; }
+  table { width: 100%; border-collapse: collapse; }
+  th { padding: 0 8px; height: 36px; color: var(--muted); font-size: 12px; font-weight: 400; text-align: start; }
+  td { padding: 0 8px; height: var(--row); border-top: 1px solid var(--line); }
+  .table { margin-inline: -8px; }   /* 单元格留 8px，文字仍和标题对齐，选中的底色不贴着字 */
+  tbody tr[aria-selected="true"] { background: var(--selected); }
+  .money { text-align: end; font-family: var(--number); font-variant-numeric: tabular-nums; }
+  .name { font-weight: var(--name-weight, 500); }
+  .kind { font-size: 12px; color: var(--muted); font-weight: 400; white-space: nowrap; }
+  .state { white-space: nowrap; }
+  .state::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 50%; background: var(--state, var(--muted)); }
+  .late { --state: var(--warn); color: var(--warn); }
+  .detail { padding: var(--pad); border: 1px solid var(--line); border-radius: var(--card); background: var(--raised); box-shadow: var(--shadow); }
+  .detail h2 { margin: 0 0 4px; font-size: 16px; font-weight: var(--strong); }
+  .detail p { margin: 0 0 12px; color: var(--muted); }
+  .detail dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0 0 16px; }
+  .detail dt { color: var(--muted); } .detail dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+  .detail .row { display: flex; gap: 8px; justify-content: flex-end; }
+
+  /* 1 图纸格子：细线划格，格子共用边，直角，数字等宽字体 */
+  [data-style="grid"] { --page: #fff; --raised: #fff; --ink: #1f2328; --muted: #59636e; --line: #d5dbe1; --accent: #0a5fb4; --on-accent: #fff; --selected: #f3f6f9; --warn: #a2460a; --card: 0; --title-weight: 400; --name-weight: 400; --number: ui-monospace, "SF Mono", Menlo, Consolas, monospace; border: 1px solid var(--line); }
+  [data-style="grid"] .sums { gap: 0; margin: 0; border-block: 1px solid var(--line); }
+  [data-style="grid"] .sums div { padding: 16px var(--gap); } [data-style="grid"] .sums div + div { border-inline-start: 1px solid var(--line); }
+  [data-style="grid"] .body { gap: 0; padding: 0; align-items: stretch; }
+  [data-style="grid"] .table { margin: 0; padding-inline: calc(var(--gap) - 8px); }
+  [data-style="grid"] .detail { border-width: 0 0 0 1px; padding: var(--gap); }
+
+  /* 2 暗色阶梯：越近越亮，半透明白边，没有阴影，一种强调色 */
+  [data-style="ladder"] { --page: #0c0e11; --raised: #181b20; --ink: #eef1f4; --muted: #98a2ad; --line: rgb(255 255 255 / 0.1); --accent: #f0b35a; --on-accent: #201503; --selected: #14171b; --warn: #ff9a6b; --control: 8px; --card: 12px; --tracking: -0.02em; }
+  [data-style="ladder"] .sums { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #121418; }
+
+  /* 3 单色安静：一种字重，黑色主按钮，暖灰底分区，不用彩色 */
+  [data-style="quiet"] { --page: #fff; --raised: #f5f3ef; --ink: #1c1a17; --muted: #68645d; --line: #e6e2da; --accent: #1c1a17; --on-accent: #fff; --selected: #faf9f7; --warn: #1c1a17; --title-weight: 400; --title-size: 28px; --name-weight: 400; --strong: 400; --card: 12px; --gap: 28px; --row: 48px; }
+  [data-style="quiet"] .detail { border: 0; } [data-style="quiet"] .late { text-decoration: underline; text-underline-offset: 4px; }
+
+  /* 4 暖纸：不用纯白纯黑，卡片靠底色差和细线，标题常规字重 */
+  [data-style="paper"] { --page: #f8f4ea; --raised: #fffdf7; --ink: #2b2519; --muted: #6d6351; --line: #e2dac7; --accent: #2f4a7a; --on-accent: #fff; --selected: #f1ebdc; --warn: #96420f; --title-weight: 400; --title-size: 26px; --control: 8px; --card: 12px; --row: 48px; }
+  [data-style="paper"] .sums { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
+
+  /* 5 纯文本手册：一种等宽字体、一个字号，靠加粗、下划线和虚线 */
+  [data-style="manual"] { --page: #fbfbf8; --raised: transparent; --ink: #1d1d1b; --muted: #5b5b56; --line: #8a8a84; --accent: #0b50b8; --on-accent: #fff; --selected: #ecece6; --warn: #a13a00; --control: 0; --card: 0; --title-size: 14px; --title-weight: 700; --font: ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", monospace; }
+  [data-style="manual"] .head h1 { border-bottom: 1px solid var(--ink); }
+  [data-style="manual"] .sums dd, [data-style="manual"] .sums .lead dd, [data-style="manual"] .detail h2, [data-style="manual"] th, [data-style="manual"] .kind, [data-style="manual"] .sums .note { font-size: 14px; }
+  [data-style="manual"] .sums dd { font-weight: 700; }
+  [data-style="manual"] td { border-top-style: dashed; } [data-style="manual"] .top { border-bottom-style: dashed; }
+  [data-style="manual"] .state::before { content: "*"; width: auto; height: auto; background: none; }
+
+  /* 6 平实企业：整条底色分区，底色一律直角，没有阴影 */
+  [data-style="band"] { --page: #fff; --raised: #f3f5f8; --ink: #15181c; --muted: #525b66; --line: #d3d9e1; --accent: #0a58bd; --on-accent: #fff; --selected: #eaf2fd; --warn: #a34100; --control: 8px; --card: 0; }
+  [data-style="band"] .top { background: #e8ecf1; border: 0; }
+  [data-style="band"] .sums { margin: 0 0 var(--gap); padding: 16px var(--gap); background: #f3f5f8; }
+  [data-style="band"] .detail { border: 0; }
+
+  /* 7 色块分类：黑白骨架，大块粉彩底色，颜色固定代表一类内容 */
+  [data-style="block"] { --page: #fff; --raised: #dfe9ff; --ink: #141414; --muted: #4a4a4a; --line: #dcdcdc; --accent: #141414; --on-accent: #fff; --selected: #f4f4f2; --warn: #9a3200; --control: 999px; --card: 20px; --title-size: 28px; --tracking: -0.02em; --row: 48px; --pad: 20px; }
+  [data-style="block"] .sums { padding: 20px; border-radius: 20px; background: #ffeaa6; }
+  [data-style="block"] .detail { border: 0; }
+  [data-style="block"] .kind { padding: 2px 8px; border-radius: 6px; background: var(--tint, #ececec); color: var(--ink); }
+  [data-style="block"] [data-kind="设备"] { --tint: #dfe9ff; } [data-style="block"] [data-kind="服务"] { --tint: #fde0ea; } [data-style="block"] [data-kind="耗材"] { --tint: #e4e0ff; }
+
+  /* 8 轻字重账本：深藏青文字，大数字用细字重，层次靠底色和极淡的阴影 */
+  [data-style="ledger"] { --page: #f5f7fb; --raised: #fff; --ink: #11243d; --muted: #52647c; --line: #dfe5ee; --accent: #0c5b87; --on-accent: #fff; --selected: #eef3f9; --warn: #9c3f16; --title-weight: 300; --title-size: 28px; --tracking: -0.02em; --name-weight: 400; --control: 8px; --card: 12px; --shadow: 0 1px 2px rgb(17 36 61 / 0.05), 0 4px 12px rgb(17 36 61 / 0.05); --row: 46px; }
+  [data-style="ledger"] .detail { border-color: transparent; }
+  [data-style="ledger"] .sums .lead dd { font-size: 34px; }
+
+  @media (max-width: 860px) {
+    .app { margin: 0; --gap: 16px !important; }
+    .body, [data-style="grid"] .body { grid-template-columns: minmax(0, 1fr); }
+    [data-style="grid"] .detail { border-width: 1px 0 0; }
+    .sums { grid-template-columns: 1fr 1fr; } .sums .lead { grid-column: 1 / -1; }
+    [data-style="grid"] .sums div + div { border-inline-start: 0; }
+    .hide { display: none; }
+    .sums .note { display: block; }
+    .top a { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="picker">
+  <div role="radiogroup" aria-label="风格"></div>
+  <p id="how" aria-live="polite"></p>
+</header>
+
+<main class="app">
+  <div class="top"><span class="brand">采购台</span><a href="#" aria-current="page">申请单</a><a href="#">供应商</a><a href="#">合同</a><span class="who">质量部 张敏</span></div>
+  <div class="head"><h1>申请单</h1><p>12 条等你处理</p><div class="actions"><button class="button" type="button">导出</button><button class="button primary" type="button">新建申请</button></div></div>
+  <dl class="sums">
+    <div class="lead"><dt>本月采购金额</dt><dd>¥1,284,600 <span class="note">预算 ¥1,500,000，已用 86%</span></dd></div>
+    <div><dt>平均审批用时</dt><dd>1.6 天</dd></div>
+    <div><dt>已经超期</dt><dd>3 条</dd></div>
+  </dl>
+  <div class="body">
+    <div class="table">
+      <table>
+        <thead><tr><th>申请</th><th class="hide">申请人</th><th>状态</th><th class="money">金额</th></tr></thead>
+        <tbody>
+          <tr aria-selected="true"><td><span class="name">三坐标测量仪</span> <span class="kind" data-kind="设备">设备</span></td><td class="hide">李伟</td><td><span class="state late">超期 2 天</span></td><td class="money">486,000.00</td></tr>
+          <tr><td><span class="name">年度校准服务</span> <span class="kind" data-kind="服务">服务</span></td><td class="hide">王芳</td><td><span class="state">等待审批</span></td><td class="money">128,500.00</td></tr>
+          <tr><td><span class="name">防护手套 5,000 双</span> <span class="kind" data-kind="耗材">耗材</span></td><td class="hide">欧阳慕容雪晴</td><td><span class="state">等待审批</span></td><td class="money">24,750.00</td></tr>
+          <tr><td><span class="name">扫码枪</span> <span class="kind" data-kind="设备">设备</span></td><td class="hide">陈晨</td><td><span class="state">等待审批</span></td><td class="money">9,360.00</td></tr>
+          <tr><td><span class="name">标签打印纸</span> <span class="kind" data-kind="耗材">耗材</span></td><td class="hide">刘洋</td><td><span class="state">已通过</span></td><td class="money">1,280.00</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <section class="detail">
+      <h2>三坐标测量仪</h2><p>替换 2018 年购入、精度已不达标的设备</p>
+      <dl><dt>申请人</dt><dd>李伟</dd><dt>需要日期</dt><dd>2026-12-30</dd><dt>金额</dt><dd>¥486,000.00</dd></dl>
+      <div class="row"><button class="button" type="button">驳回…</button><button class="button primary" type="button">通过</button></div>
+    </section>
+  </div>
+</main>
+
+<script>
+  const STYLES = {
+    grid: ['图纸格子', '细线划格、共用边、直角，数字用等宽字体，没有阴影'],
+    ladder: ['暗色阶梯', '越靠前的面越亮，半透明白边，一种强调色'],
+    quiet: ['单色安静', '一种字重，黑色主按钮，靠大小、深浅和留白分层'],
+    paper: ['暖纸', '不用纯白纯黑，卡片靠底色差和细线，标题常规字重'],
+    manual: ['纯文本手册', '一种等宽字体、一个字号，靠加粗、下划线和虚线'],
+    band: ['平实企业', '整条底色分区，底色一律直角，两级灰加一种蓝'],
+    block: ['色块分类', '黑白骨架，大块粉彩底色，每种颜色固定代表一类内容'],
+    ledger: ['轻字重账本', '深藏青文字，大数字用细字重，层次靠底色和极淡的阴影'],
+  };
+  const names = Object.keys(STYLES);
+  const app = document.querySelector('.app');
+  const group = document.querySelector('[role="radiogroup"]');
+  function show(name, focus) {
+    app.dataset.style = name;
+    document.getElementById('how').textContent = STYLES[name][1];
+    for (const button of group.children) {
+      const on = button.value === name;
+      button.setAttribute('aria-checked', on);
+      button.tabIndex = on ? 0 : -1;
+      if (on) button.scrollIntoView({ block: "nearest", inline: "center" });
+      if (on && focus) button.focus();
+    }
+    const url = new URL(location.href);
+    url.searchParams.set('style', name);
+    history.replaceState(null, '', url);
+  }
+  for (const name of names) {
+    const button = Object.assign(document.createElement('button'), { type: 'button', value: name, textContent: STYLES[name][0] });
+    button.setAttribute('role', 'radio');
+    button.addEventListener('click', () => show(name));
+    group.append(button);
+  }
+  document.addEventListener('keydown', (event) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step || event.metaKey || event.ctrlKey || event.altKey) return;
+    event.preventDefault();
+    show(names[(names.indexOf(app.dataset.style) + step + names.length) % names.length], group.contains(document.activeElement));
+  });
+  const wanted = new URLSearchParams(location.search).get('style');
+  show(names.includes(wanted) ? wanted : names[0]);
+</script>
+</body>
+</html>

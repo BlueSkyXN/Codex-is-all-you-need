@@ -1,0 +1,19 @@
+{
+  "name": "design-next",
+  "version": "0.1.0",
+  "description": "Interface design skills that build, review, polish, explore, research, stress-test, animate, and systematize product UI, with a source-backed rule library, rendered good and bad examples, and page measurement scripts.",
+  "author": {
+    "name": "BlueSkyXN",
+    "url": "https://github.com/BlueSkyXN"
+  },
+  "homepage": "https://github.com/BlueSkyXN/Codex-is-all-you-need/tree/main/plugins/design-next",
+  "repository": "https://github.com/BlueSkyXN/Codex-is-all-you-need",
+  "license": "GPL-3.0-only",
+  "keywords": [
+    "skills",
+    "design",
+    "ui",
+    "ux",
+    "design-system"
+  ]
+}

@@ -1,0 +1,136 @@
+<!doctype html>
+<!--
+  方案和状态切换器。单文件即可打开；放进项目时保留类名和结构，把 render 换成真实组件。
+  外观故意不跟产品走：深灰底、系统字体，免得被当成设计的一部分。不要用项目的变量去改它。
+  render 返回字符串或节点。字符串里的脚本不会执行，要能点就返回节点并绑好事件；数据变了调用 mount() 重画。
+  每个方案的样式都套在自己的类名下，免得互相影响。整页的方案可以各写一个文件，render 返回 iframe，里面的断点才按真实宽度生效。
+  键盘：方向键切换，R 重新播放，H 隐藏切换器（截图用）。地址里的参数记住当前选项，刷新和分享后不变。
+  改编自 Jakub Krehel 的 variant/picker 和 state-machine/switcher、Emil Kowalski 的 prototype/PICKER（均为 MIT），有改动。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方案切换</title>
+<style>
+  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; }
+
+  .switch-page { container: switch-page / inline-size; padding: 24px; }
+  .switch-layout { display: flex; flex-direction: column; gap: 16px; }
+  .switch-stage { min-width: 0; }
+
+  .switch-list, .switch-select select { background: rgb(20 20 20 / 0.92); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); color: #fff; font: 13px/1.2 system-ui, sans-serif; }
+  .switch-list { display: none; flex-direction: column; gap: 16px; box-sizing: border-box; max-height: calc(100dvh - 48px); overflow-y: auto; padding: 6px; border-radius: 14px; user-select: none; }
+  .switch-group { display: flex; flex-direction: column; gap: 2px; }
+  .switch-title { padding: 4px 10px 6px; color: rgb(255 255 255 / 0.65); }
+  .switch-list button { all: unset; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; color: rgb(255 255 255 / 0.7); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .switch-list button:hover { color: #fff; }
+  .switch-list button[aria-pressed="true"] { background: rgb(255 255 255 / 0.16); color: #fff; }
+  .switch-list button:focus-visible, .switch-select select:focus-visible { outline: 2px solid #7cc4ff; outline-offset: 1px; }
+  .switch-select select { max-width: 100%; padding: 10px 14px; border: 0; border-radius: 10px; font-size: 16px; }
+  .switch-page[data-hidden] .switch-list, .switch-page[data-hidden] .switch-select { display: none; }
+
+  /* 放得下时列表在左、内容在右；放不下时换成上方的下拉框 */
+  @container switch-page (min-width: 860px) {
+    .switch-layout { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 24px; align-items: start; }
+    .switch-list { display: flex; position: sticky; top: 24px; }
+    .switch-select { display: none; }
+    .switch-page[data-hidden] .switch-layout { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="switch-page">
+  <div class="switch-layout">
+    <nav class="switch-list" aria-label="方案"></nav>
+    <label class="switch-select"><select aria-label="方案"></select></label>
+    <main class="switch-stage"></main>
+  </div>
+</div>
+
+<script>
+// 方案对比用 variant，状态检查用 state。
+const PARAM = 'variant';
+
+// 每组一个标题，写这一组在比什么；每项写方向的名字，不写“方案一”。render 返回要显示的内容。
+const GROUPS = [
+  { title: '先看到什么', items: [
+    { id: 'queue', name: '待办优先', render: () => '<p>把这里换成第一个方案。</p>' },
+    { id: 'overview', name: '总览优先', render: () => '<p>把这里换成第二个方案。</p>' },
+    { id: 'search', name: '搜索优先', render: () => '<p>把这里换成第三个方案。</p>' },
+  ] },
+];
+
+const page = document.querySelector('.switch-page');
+const list = document.querySelector('.switch-list');
+const select = document.querySelector('.switch-select select');
+const stage = document.querySelector('.switch-stage');
+const items = GROUPS.flatMap((group) => group.items);
+
+GROUPS.forEach((group, index) => {
+  const box = document.createElement('div');
+  box.className = 'switch-group';
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-labelledby', `switch-title-${index}`);
+  const title = document.createElement('span');
+  title.className = 'switch-title';
+  title.id = `switch-title-${index}`;
+  title.textContent = group.title;
+  box.append(title);
+  const options = document.createElement('optgroup');
+  options.label = group.title;
+  for (const item of group.items) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.id = item.id;
+    button.textContent = item.name;
+    button.addEventListener('click', () => show(item.id));
+    box.append(button);
+    options.append(new Option(item.name, item.id));
+  }
+  list.append(box);
+  select.append(options);
+});
+select.addEventListener('change', () => show(select.value));
+
+let current;
+function mount() {
+  const item = items.find(({ id }) => id === current);
+  stage.replaceChildren();
+  // 先清空，下一帧再放，入场动画才会重播。
+  requestAnimationFrame(() => {
+    const content = item.render();
+    if (typeof content === 'string') stage.innerHTML = content;
+    else stage.replaceChildren(content);
+  });
+}
+function show(id) {
+  current = items.some((item) => item.id === id) ? id : items[0].id;
+  for (const button of list.querySelectorAll('button')) {
+    const active = button.dataset.id === current;
+    button.setAttribute('aria-pressed', String(active));
+    if (active) button.scrollIntoView({ block: 'nearest' });
+  }
+  select.value = current;
+  const url = new URL(location.href);
+  url.searchParams.set(PARAM, current);
+  history.replaceState(null, '', url);
+  mount();
+}
+
+document.addEventListener('keydown', (event) => {
+  const typing = event.target.closest('input, textarea, select, [contenteditable="true"]');
+  if (typing || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+  const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+  if (step) {
+    event.preventDefault();
+    const index = items.findIndex(({ id }) => id === current);
+    show(items[(index + step + items.length) % items.length].id);
+  } else if (event.key.toLowerCase() === 'r') mount();
+  else if (event.key.toLowerCase() === 'h') page.toggleAttribute('data-hidden');
+});
+
+show(new URLSearchParams(location.search).get(PARAM));
+</script>
+</body>
+</html>

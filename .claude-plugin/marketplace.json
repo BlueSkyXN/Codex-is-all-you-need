@@ -53,6 +53,12 @@
       "description": "ADLC skills that carry a delegated software task through to its delivery point, with design, work-item, and method-improvement skills around it.",
       "source": "./plugins/adlc-next",
       "category": "productivity"
+    },
+    {
+      "name": "design-next",
+      "description": "Interface design skills that build, review, polish, explore, research, stress-test, animate, and systematize product UI, with a source-backed rule library, rendered good and bad examples, and page measurement scripts.",
+      "source": "./plugins/design-next",
+      "category": "productivity"
     }
   ]
 }

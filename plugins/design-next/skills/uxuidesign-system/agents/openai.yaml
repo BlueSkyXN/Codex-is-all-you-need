@@ -1,0 +1,5 @@
+interface:
+  display_name: "Design System"
+  short_description: "Write DESIGN.md and merge one-off styles."
+policy:
+  allow_implicit_invocation: false

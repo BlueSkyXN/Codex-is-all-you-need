@@ -1,0 +1,5 @@
+interface:
+  display_name: "Design Motion"
+  short_description: "Add, fix, or remove interface motion."
+policy:
+  allow_implicit_invocation: false

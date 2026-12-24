@@ -162,9 +162,9 @@ The scanner follows symlink targets and reports broken links.
 ## Dashboard Sections / 面板区域
 
 ```text
-Overview metrics / 总览指标
-  Group count, agent count, skill count, suite count, runtime count, issue count.
-  分组数、agent 数、skill 数、suite 数、runtime 数、issue 数。
+Status / 状态
+  One sentence with the most urgent finding, then every issue and runtime folder.
+  一句话说出最要紧的情况，下面逐条列出问题和运行目录。
 
 Suites / 组合包
   Each legacy/local-dev suite package and the agents/skills it exposes.
@@ -178,14 +178,38 @@ Skills / 技能
   Skill name, source group, scope, final resolved path, and suite usage.
   Skill 名称、来源分组、范围、最终解析路径和 suite 使用情况。
 
-Runtime / 运行目录
-  Whether each configured legacy/local-dev runtime is connected, missing,
-  partially connected, occupied, or wrong-target.
-  每个已配置 legacy/local-dev runtime 是已连接、缺失、部分连接、已占用，还是指向错误目标。
+Data sources and counts / 数据来源和统计
+  Collapsed at the bottom: config path, source and suite roots, private and public
+  root counts, group count, private skill count, and suite link counts.
+  收在页面底部，点开查看：配置路径、素材和 suite 根目录、私有和公开根目录数、分组数、
+  私有 skill 数、suite 链接数。
+```
 
-Issues / 问题
-  Warnings and errors found during the scan.
-  扫描过程中发现的 warning 和 error。
+Suites, agents, and skills show their totals on the filter buttons. A table
+column is hidden when no row has a value for it, and the Suites block is hidden
+in the All view when there are no suites.
+
+suite、agent、skill 的总数显示在筛选按钮上。某一列所有行都没有内容时不显示这一列；没有 suite
+时，“全部”视图里不显示 Suites 区块。
+
+The order of the status list / 状态列表的顺序：
+
+```text
+1. errors / 错误
+   Errors found during the scan.
+   扫描过程中发现的 error。
+
+2. runtime folders that are not connected / 没有连接的运行目录
+   Configured legacy/local-dev runtimes that are missing, partially connected,
+   occupied, or wrong-target.
+   已配置的 legacy/local-dev runtime 中，缺失、部分连接、已占用或指向错误目标的。
+
+3. warnings / 警告
+   Other warnings found during the scan. A runtime folder listed above is not
+   repeated here.
+   扫描过程中发现的其他 warning。上面已经列出的运行目录不再重复。
+
+4. connected runtime folders / 已连接的运行目录
 ```
 
 ## Status Meaning / 状态含义

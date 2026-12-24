@@ -1,0 +1,5 @@
+interface:
+  display_name: "Design Explore"
+  short_description: "Make a few clickable directions to choose from."
+policy:
+  allow_implicit_invocation: false

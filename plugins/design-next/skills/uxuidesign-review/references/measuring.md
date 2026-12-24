@@ -1,0 +1,120 @@
+# 测量、标注和前后对比
+
+用 [../scripts/measure.js](../scripts/measure.js) 把“感觉挤”变成数值。它只读页面，跑一次约 5 秒；会先从头滚到尾，再回到顶部。
+
+## 1. 怎么运行
+
+| 手上的工具 | 做法 |
+|---|---|
+| 能运行 Playwright 代码 | 按文件路径执行，例如 Playwright MCP 的 `browser_run_code_unsafe` 加参数 `filename`。一次测完四个宽度，外加键盘、深色和减少动态效果 |
+| 报“不允许访问该路径” | 工具只读项目目录。把脚本复制到项目里不进版本库的位置（Playwright MCP 用 `.playwright-mcp/`）再执行，用完删除 |
+| 只能在页面里执行脚本，页面在本机 | 不要把全文贴进去。在脚本所在目录起一个本地服务，用下面几行加载，每换一个宽度调用一次 |
+| 只能在页面里执行脚本，页面在外网 | 浏览器会拦截外网页面读本机文件，这时才贴全文 |
+| 没有浏览器 | 跳过，并在报告里写明 |
+
+```bash
+python3 -m http.server 8123 --bind 127.0.0.1    # 在脚本所在目录执行，用完关掉
+```
+
+在工具里作为 `async` 函数的内容执行：
+
+```js
+const tag = document.createElement('script');
+tag.src = 'http://127.0.0.1:8123/measure.js';
+await new Promise((done, fail) => { tag.onload = done; tag.onerror = fail; document.head.append(tag); });
+tag.remove();
+return measure();
+```
+
+这种方式只测当前宽度和状态，键盘、深色和减少动态效果要自己看。页面需要登录或先点开弹窗时，先操作到那个状态再测。[拆解脚本](../../uxuidesign-research/scripts/dissect.js) 的运行方法相同，函数名是 `dissect`。
+
+## 2. 怎么读
+
+没有出现的项表示没有发现。脚本给的是线索，写进报告前回到页面确认。
+
+| 字段 | 看什么 |
+|---|---|
+| `overflow` | `x` 大于 0 就是页面能横着滚。`offenders` 是撑破的元素 |
+| `width320` | 相当于放大到 400%。这里溢出，视力不好的用户就看不全 |
+| `width390.missingText` | 桌面上看得到、手机上看不到的文字，导航除外。逐项确认是有意收起来的 |
+| `clippedText` | `withoutTitleOrLabel` 是截断后没有任何办法看到全文的数量 |
+| `spilledText` | 文字比自己的格子宽，压到旁边的内容上。换一种语言时最常见 |
+| `coveredText` | 文字被别的元素盖住，`under` 是盖住它的那个 |
+| `invisibleText` | 占着位置却是透明的，多半是入场动画没有触发。用户看到的是一块空白 |
+| `leftovers` | 界面上露出 `undefined`、`NaN`、没换掉的 `{{name}}`、没翻译的文案键、没格式化的时间 |
+| `crampedText` | 文字离卡片边缘太近，`gap` 是左、上、右三边的距离 |
+| `imagesWithoutAlt`、`brokenImages` | 图片没有写 `alt`（装饰图也要写空的）；图片没有加载出来 |
+| `readability` | `squeezed` 列太窄，一个名称被压成三行以上；`crowdedHeadings` 标题离上一段比离自己的内容还近 |
+| `density.lists` | 从上到下每组列表的行高、第一行起点、首屏完整行数，和 [实测数值](../../uxuidesign-research/references/reference-values.md) 比 |
+| `contrast` | `need` 是要求的比值。渐变按最不利的颜色算，确认文字实际落在哪一段 |
+| `controls` | 高度和底色的种类；`unnamed` 没有可访问名称；`cutOff` 只露出一部分；`under24px` 太小；`summaryWithoutArrow` 折叠标题没有箭头；`faintPlaceholder` 占位符太浅；`faintFieldEdge` 输入框边界看不清 |
+| `page` | `title` 和 `lang` 有没有写。每一页的标题应当不同 |
+| `keyboard` | `noVisibleFocus` 走到时看不出来；`covered` 被固定栏盖住；`order` 是前十二个停留点 |
+| `dark` | 页面跟随系统切换深色时才有。用按钮切换的，切到深色后再测一次 |
+| `reducedMotion` | 用户要求减少动态效果后仍在移动的动画 |
+| `type`、`shape`、`spacing` | 字号、字重、圆角、阴影、间距各有几种，常用的是哪几种 |
+| `tells` | 常见套路，对照 [ai-tells.md](ai-tells.md) 判断要不要处理 |
+
+## 3. 常见的误报
+
+- 字号有 7 种、按钮高度有 5 种，先看是不是同类元素。工具栏的小按钮和主按钮本来就不同高。
+- 轮播、横向滚动条里露出一半的下一项会算进 `cutOff`，这是有意留的线索。
+- 加载用的转圈会出现在 `reducedMotion` 里，可以保留。
+- `faintFieldEdge` 在很多成熟产品上也有。标签、占位符和图标已经能让人认出这是输入框时，降为轻微；一排空框看不出在哪，才是重要问题。
+- 讲代码的文章里会真的写到 `undefined`；行内编辑的表格平时本来就没有输入框边界。
+- 图片背景上的文字、iframe 里的内容、悬停样式不在统计里，要自己看。
+
+## 4. 一眼看主次和分组
+
+看原图时，注意力会被文字的意思带走。换两种看法：缩到 480px 宽，看最显眼的是什么；把文字换成灰条，看分成几组、哪里对不齐。下面这段把两张并排存成一张图：
+
+```js
+async (page) => {
+  const shots = [await page.screenshot({ type: 'jpeg' })];
+  const bars = await page.addStyleTag({ content: '* { color: transparent !important; text-decoration: line-through 0.8em #9aa0a6 !important; text-decoration-skip-ink: none !important; }' });
+  shots.push(await page.screenshot({ type: 'jpeg' }));
+  await bars.evaluate((tag) => tag.remove());
+  const sheet = await page.context().newPage();
+  await sheet.setViewportSize({ width: 1000, height: 340 });
+  await sheet.setContent(shots.map((shot) => `<img width="480" src="data:image/jpeg;base64,${shot.toString('base64')}">`).join(' '));
+  await sheet.screenshot({ path: 'glance.png' });
+  await sheet.close();
+}
+```
+
+看三秒就移开，写下记得的东西。记得的和这一页的任务对不上，就是主次的问题。
+
+## 5. 在截图上标号
+
+问题超过三条，或读报告的人不看代码时，附一张标了号的截图，号码和清单一致。用 Playwright 时：
+
+```js
+async (page) => {
+  const marks = [[1, 'table td:first-child'], [2, '.toolbar .primary']];   // 清单编号，选择器
+  await page.evaluate((marks) => {
+    for (const [number, selector] of marks) {
+      const target = document.querySelector(selector);
+      if (!target) continue;
+      const box = target.getBoundingClientRect();
+      const frame = document.createElement('div');
+      frame.className = 'review-mark';
+      frame.style.cssText = `position:absolute;z-index:2147483647;pointer-events:none;left:${box.left + scrollX - 4}px;top:${box.top + scrollY - 4}px;width:${box.width + 8}px;height:${box.height + 8}px;border:2px solid #d6006c;border-radius:4px`;
+      const place = box.left > 32 ? 'right:100%;top:-2px' : 'bottom:100%;left:-2px';   // 编号放在框外，不盖住文字
+      frame.innerHTML = `<b style="position:absolute;${place};padding:0 6px;background:#d6006c;color:#fff;font:700 13px/20px system-ui">${number}</b>`;
+      document.body.append(frame);
+    }
+  }, marks);
+  await page.screenshot({ path: 'review-marks.png', fullPage: true });
+  await page.evaluate(() => document.querySelectorAll('.review-mark').forEach((mark) => mark.remove()));
+}
+```
+
+截图放在项目不进版本库的目录，或交给用户后删除。
+
+## 6. 前后对比
+
+- 数据、宽度、主题、登录状态和滚动位置完全相同，否则比的不是设计。
+- **改之前先存一份清单。** [../scripts/inventory.js](../scripts/inventory.js) 列出页面上所有标题、链接、按钮、字段、表头和详情项，运行方法相同，函数名是 `inventory`。改完再跑一次，用 `diff` 比，少掉的每一行都要说得出去了哪里。工具能把结果直接存成文件时，就不用经过对话。
+- 先写下这一轮想让哪个数变，改完看它变了没有，再看别的数有没有变差。
+- 截图并排放，标明“之前”“之后”和宽度。
+- 反过来问一次：旧版有什么比新版好？以前一步能做、一眼能看到的，现在有没有变难？

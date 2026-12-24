@@ -154,6 +154,24 @@
       "homepage": "https://github.com/BlueSkyXN/Codex-is-all-you-need/tree/main/plugins/adlc-next"
     },
     {
+      "name": "design-next",
+      "description": "Interface design skills that build, review, polish, explore, research, stress-test, animate, and systematize product UI, with a source-backed rule library, rendered good and bad examples, and page measurement scripts.",
+      "author": {
+        "name": "BlueSkyXN",
+        "url": "https://github.com/BlueSkyXN"
+      },
+      "source": {
+        "source": "local",
+        "path": "./plugins/design-next"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity",
+      "homepage": "https://github.com/BlueSkyXN/Codex-is-all-you-need/tree/main/plugins/design-next"
+    },
+    {
       "name": "computer-use-on-demand",
       "description": "Run bounded macOS desktop actions on demand from local MCP clients.",
       "author": {

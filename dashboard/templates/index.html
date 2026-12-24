@@ -9,544 +9,160 @@
       color-scheme: light;
       --bg: #ffffff;
       --bg-soft: #f4f7fb;
-      --panel: #ffffff;
-      --panel-2: #f7f9fc;
-      --panel-3: #edf5ff;
       --ink: #161616;
-      --muted: #6f6f6f;
+      --muted: #5f6670;
       --line: #dde5ee;
-      --line-strong: #8d8d8d;
+      --line-control: #8d8d8d;
       --accent: #0f62fe;
-      --accent-hover: #0043ce;
-      --accent-2: #08bdba;
-      --accent-light: rgba(15, 98, 254, .08);
-      --accent-glow: rgba(15, 98, 254, .18);
-      --ok: #198038;
-      --warn: #b28600;
-      --bad: #da1e28;
-      --private: #8a3ffc;
-      --shadow: 0 0 0 1px rgba(15, 98, 254, .015), 0 10px 30px rgba(15, 98, 254, .06);
-      --shadow-soft: 0 0 0 1px rgba(15, 98, 254, .015);
-      --radius: 0;
+      --accent-light: #edf5ff;
+      --ok: #0b7285;
+      --warn: #684e00;
+      --bad: #a2191f;
+      --private: #6929c4;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-      --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
     }
 
     * { box-sizing: border-box; }
 
     body {
       margin: 0;
-      background-color: var(--bg);
-      background-image:
-        linear-gradient(rgba(15, 98, 254, .035) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(15, 98, 254, .035) 1px, transparent 1px);
-      background-size: 42px 42px;
+      background: var(--bg);
       color: var(--ink);
-      font-family: var(--mono);
-      font-size: 14px;
-      letter-spacing: 0;
+      font: 14px/1.5 var(--mono);
     }
 
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0 0 auto 0;
-      height: 3px;
-      background: linear-gradient(90deg, var(--accent), var(--accent-2), #be95ff);
-      z-index: 10;
-    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-    .shell {
-      width: min(1440px, calc(100% - 40px));
-      margin: 0 auto;
-      padding: 18px 0 44px;
-    }
+    .shell { max-width: 1280px; margin: 0 auto; padding: 24px 24px 48px; }
 
-    .top-utility {
-      display: flex;
-      justify-content: flex-end;
-      margin-bottom: 10px;
-    }
+    h1 { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 700; }
+    h2 { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 700; }
+    .muted { color: var(--muted); }
+    .path { overflow-wrap: anywhere; }
 
-    header {
-      display: grid;
-      grid-template-columns: minmax(0, 1.35fr) minmax(320px, .65fr);
-      gap: 14px;
-      align-items: stretch;
-      margin-bottom: 14px;
-    }
+    /* 页头：名称和生成时间，语言切换 */
+    .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .top p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 
-    .mast,
-    .status-card,
-    .panel {
-      background: rgba(255, 255, 255, .94);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-    }
+    /* 连接状态：这页最先要看到的东西 */
+    .health { margin: 24px 0 32px; padding: 16px 0; border-block: 1px solid var(--line); }
+    .health-title { margin: 0; font-size: 24px; line-height: 1.3; font-weight: 700; }
+    .health[data-level="warn"] .health-title { color: var(--warn); }
+    .health[data-level="bad"] .health-title { color: var(--bad); }
+    .health ul { margin: 12px 0 0; padding: 0; list-style: none; }
+    .health li { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 4px 16px; padding: 4px 0; }
 
-    .mast {
-      position: relative;
-      overflow: hidden;
-      padding: 22px 24px;
-      min-height: 146px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
+    /* 状态：符号、颜色和文字一起用 */
+    .state { white-space: nowrap; }
+    .state::before { content: "●"; margin-inline-end: 6px; }
+    .state.ok { color: var(--ok); }
+    .state.warn { color: var(--warn); }
+    .state.warn::before { content: "▲"; }
+    .state.bad { color: var(--bad); }
+    .state.bad::before { content: "✕"; }
+    .tag { padding: 0 6px; border: 1px solid currentColor; color: var(--private); font-size: 12px; white-space: nowrap; }
 
-    .mast::before {
-      content: "";
-      position: absolute;
-      inset: 0 auto 0 0;
-      width: 4px;
-      background: linear-gradient(180deg, var(--accent), var(--accent-2));
-    }
+    /* 筛选和范围 */
+    .toolbar { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; margin-bottom: 24px; }
+    .toolbar input { flex: 1 1 260px; max-width: 440px; height: 32px; padding: 0 12px; border: 1px solid var(--line-control); border-radius: 0; background: var(--bg); color: var(--ink); font: inherit; }
+    .segmented { display: inline-flex; border: 1px solid var(--line-control); }
+    .segmented button { height: 30px; padding: 0 12px; border: 0; background: var(--bg); color: var(--ink); font: inherit; white-space: nowrap; cursor: pointer; }
+    .segmented button + button { border-inline-start: 1px solid var(--line); }
+    .segmented button:hover { background: var(--bg-soft); }
+    .segmented button[aria-pressed="true"] { background: var(--accent-light); color: #0043ce; box-shadow: inset 0 -2px 0 var(--accent); }
+    .segmented button:focus-visible { outline-offset: -2px; }
+    .segmented .count { color: var(--muted); font-size: 12px; }
 
-    .mast::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(110deg, transparent 0 62%, rgba(15, 98, 254, .055) 62% 62.35%, transparent 62.35%);
-      pointer-events: none;
-    }
+    /* 列表 */
+    .block { margin-bottom: 32px; }
+    .block > h2 { margin-bottom: 8px; }
+    .block > h2 .count { margin-inline-start: 8px; color: var(--muted); font-size: 12px; font-weight: 400; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th { padding: 0 24px 8px 0; color: var(--muted); font-size: 12px; font-weight: 400; text-align: start; white-space: nowrap; }
+    td { height: 40px; padding: 8px 24px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+    td:first-child { min-width: 280px; }
+    td.short { white-space: nowrap; }   /* 两三个词的字段不折行 */
+    td:last-child, th:last-child { padding-inline-end: 0; }
+    tbody tr:hover td { background: var(--bg-soft); }
+    td .muted { font-size: 12px; }
 
-    h1 {
-      margin: 0;
-      font-size: 32px;
-      line-height: 1.1;
-      font-weight: 760;
-      max-width: 760px;
-      font-family: var(--mono);
-    }
+    .empty { padding: 16px 0; border-top: 1px solid var(--line); color: var(--muted); }
+    .empty button { margin-inline-start: 8px; padding: 0; border: 0; background: none; color: #0043ce; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-    h1::after {
-      content: "";
-      display: inline-block;
-      width: .58ch;
-      height: .12em;
-      margin-left: 4px;
-      background: var(--accent);
-      vertical-align: .08em;
-      animation: blink-cursor 1s step-end infinite;
-    }
+    details { border-top: 1px solid var(--line); }
+    summary { display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 8px 0; cursor: pointer; }
+    /* flex 会去掉浏览器自带的箭头，这里补上 */
+    summary::before { content: ""; flex: none; align-self: center; width: 6px; height: 6px; margin-inline: 2px -14px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+    details[open] > summary::before { transform: rotate(45deg); }
+    summary:hover { background: var(--bg-soft); }
+    summary strong { min-width: 260px; }
+    .suite-body { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; padding: 0 0 16px 16px; }
+    .suite-body .row { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
+    .suite-body .row > :first-child { min-width: 0; overflow-wrap: anywhere; }
 
-    @keyframes blink-cursor {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0; }
-    }
-
-    .subline,
-    .meta,
-    .muted {
-      color: var(--muted);
-      font-family: var(--mono);
-      font-size: 12px;
-      line-height: 1.55;
-    }
-
-    .status-card {
-      padding: 18px;
-      display: grid;
-      gap: 10px;
-      align-content: start;
-    }
-
-    .status-line {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      border-bottom: 1px solid var(--line);
-      padding-bottom: 8px;
-      font-family: var(--mono);
-      font-size: 12px;
-    }
-
-    .status-line strong {
-      color: var(--ink);
-      font-weight: 700;
-      text-align: right;
-      overflow-wrap: anywhere;
-    }
-
-    .status-line:last-child { border-bottom: 0; padding-bottom: 0; }
-
-    .toolbar {
-      display: grid;
-      grid-template-columns: minmax(220px, 1fr) repeat(4, minmax(112px, auto));
-      gap: 8px;
-      align-items: center;
-      margin: 14px 0;
-    }
-
-    input,
-    button {
-      height: 38px;
-      border: 1px solid var(--line);
-      background: var(--panel);
-      color: var(--ink);
-      border-radius: var(--radius);
-      font: 13px var(--mono);
-      padding: 0 12px;
-      box-shadow: var(--shadow-soft);
-      outline: none;
-    }
-
-    input:focus,
-    button:focus-visible {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 2px var(--accent-glow), 0 0 18px rgba(15, 98, 254, .08);
-    }
-
-    button {
-      cursor: pointer;
-      min-width: 92px;
-      font-weight: 700;
-      transition: border-color .15s ease, background-color .15s ease;
-    }
-
-    button:hover {
-      border-color: var(--line-strong);
-      color: var(--accent);
-      background: var(--accent-light);
-    }
-
-    button.active {
-      background: var(--accent);
-      color: #ffffff;
-      border-color: var(--accent);
-      box-shadow: 0 0 14px var(--accent-glow);
-    }
-
-    .lang-switch {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(44px, auto));
-      gap: 0;
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      overflow: hidden;
-      background: var(--panel);
-      box-shadow: var(--shadow-soft);
-    }
-
-    .lang-switch button {
-      min-width: 44px;
-      border: 0;
-      border-radius: 0;
-      box-shadow: none;
-      background: var(--panel);
-    }
-
-    .lang-switch button.active {
-      background: var(--accent);
-      color: #ffffff;
-    }
-
-    .cards {
-      display: grid;
-      grid-template-columns: repeat(8, minmax(120px, 1fr));
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .metric {
-      position: relative;
-      overflow: hidden;
-      background: #ffffff;
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      padding: 14px;
-      min-height: 92px;
-      box-shadow: var(--shadow-soft);
-      transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
-    }
-
-    .metric::before {
-      content: "";
-      position: absolute;
-      inset: 0 0 auto 0;
-      height: 2px;
-      background: linear-gradient(90deg, var(--accent), var(--accent-2), #be95ff);
-    }
-
-    .metric:hover {
-      border-color: var(--accent);
-      box-shadow: 0 0 16px var(--accent-glow);
-    }
-
-    .metric strong {
-      display: block;
-      font: 760 30px/1 var(--mono);
-      margin-bottom: 10px;
-    }
-
-    .metric span {
-      color: var(--muted);
-      font: 12px/1.35 var(--mono);
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(360px, .46fr);
-      gap: 14px;
-      align-items: start;
-    }
-
-    .panel {
-      margin-bottom: 14px;
-      overflow: hidden;
-    }
-
-    .panel-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 14px 16px;
-      background: linear-gradient(90deg, rgba(15, 98, 254, .055), rgba(8, 189, 186, .035), #ffffff 68%);
-      border-bottom: 1px solid var(--line);
-    }
-
-    h2 {
-      margin: 0;
-      font-size: 16px;
-      line-height: 1.2;
-      font-weight: 760;
-      font-family: var(--mono);
-    }
-
-    .table-wrap {
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-
-    th,
-    td {
-      border-bottom: 1px solid var(--line);
-      padding: 10px 12px;
-      text-align: left;
-      vertical-align: top;
-    }
-
-    td {
-      color: #262626;
-    }
-
-    th {
-      color: var(--muted);
-      background: var(--panel-3);
-      font: 700 11px var(--mono);
-      text-transform: uppercase;
-      letter-spacing: .04em;
-    }
-
-    tbody tr:hover td {
-      background: rgba(15, 98, 254, .045);
-    }
-
-    tr:last-child td { border-bottom: 0; }
-
-    code,
-    .mono {
-      font-family: var(--mono);
-      font-size: 12px;
-      overflow-wrap: anywhere;
-    }
-
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      min-height: 22px;
-      padding: 2px 8px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      background: #ffffff;
-      color: #52606d;
-      font: 700 11px var(--mono);
-      white-space: nowrap;
-    }
-
-    .ok { color: #0e6027; border-color: rgba(25,128,56,.34); background: rgba(25,128,56,.08); }
-    .warn { color: #684e00; border-color: rgba(178,134,0,.36); background: rgba(241,194,27,.14); }
-    .bad { color: #a2191f; border-color: rgba(218,30,40,.34); background: rgba(218,30,40,.08); }
-    .private { color: #6929c4; border-color: rgba(138,63,252,.34); background: rgba(138,63,252,.08); }
-    .dim { color: var(--muted); }
-
-    details {
-      border-bottom: 1px solid var(--line);
-    }
-
-    details:last-child { border-bottom: 0; }
-
-    summary {
-      cursor: pointer;
-      list-style: none;
-      padding: 14px 16px;
-      display: grid;
-      grid-template-columns: minmax(160px, 1fr) auto auto auto;
-      gap: 12px;
-      align-items: center;
-      transition: background-color .15s ease;
-    }
-
-    summary:hover {
-      background: rgba(15, 98, 254, .045);
-    }
-
-    summary::-webkit-details-marker { display: none; }
-
-    .suite-body {
-      padding: 0 16px 16px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
-    .mini-list {
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      background: rgba(255, 255, 255, .88);
-      max-height: 360px;
-      overflow: auto;
-    }
-
-    .mini-list .row {
-      display: grid;
-      grid-template-columns: minmax(150px, 1fr) auto;
-      gap: 8px;
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--line);
-      align-items: center;
-    }
-
-    .mini-list .row:hover {
-      background: rgba(15, 98, 254, .045);
-    }
-
-    .mini-list .row:last-child { border-bottom: 0; }
-
-    .issue-list {
-      display: grid;
-      gap: 8px;
-      padding: 12px;
-    }
-
-    .issue {
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      padding: 10px;
-      background: rgba(255, 255, 255, .9);
-    }
+    /* 数据来源和统计：排查时才看 */
+    .sources { margin-top: 48px; }
+    .sources dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 24px; margin: 8px 0 16px; }
+    .sources dt { color: var(--muted); }
+    .sources dd { margin: 0; overflow-wrap: anywhere; }
 
     .hidden { display: none !important; }
 
-    @media (max-width: 980px) {
-      .shell { width: min(100% - 24px, 1440px); padding-top: 14px; }
-      header,
-      .grid,
-      .suite-body,
-      .toolbar { grid-template-columns: 1fr; }
-      .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      h1 { font-size: 28px; }
-      summary { grid-template-columns: 1fr; }
+    @media (max-width: 760px) {
+      .shell { padding: 16px 16px 32px; }
+      .health li, .suite-body, .sources dl { grid-template-columns: minmax(0, 1fr); }
+      .health li { padding: 8px 0; }
+      .toolbar input { max-width: none; font-size: 16px; height: 40px; }
+      .segmented { max-width: 100%; overflow-x: auto; }
+      .segmented button { height: 40px; }
+      /* 手机上每行改成名称加一行说明，不横向滚动 */
+      thead { display: none; }
+      tr { display: block; padding: 8px 0; border-top: 1px solid var(--line); }
+      td { display: inline; height: auto; padding: 0 12px 0 0; border: 0; color: var(--muted); font-size: 12px; }
+      td:first-child { display: block; min-width: 0; padding: 0; color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
+      td:empty { display: none; }
+      summary strong { min-width: 0; flex-basis: 100%; }
     }
   </style>
 </head>
 <body>
   <script id="state-data" type="application/json">__STATE_JSON__</script>
   <main class="shell">
-    <div class="top-utility">
-      <div class="lang-switch" aria-label="Language">
-        <button data-lang="zh" class="active" type="button">中文</button>
+    <header class="top">
+      <div>
+        <h1 data-i18n="title">Codex 预设面板</h1>
+        <p id="metaLine"></p>
+      </div>
+      <div class="segmented" role="group" aria-label="Language">
+        <button data-lang="zh" type="button">中文</button>
         <button data-lang="en" type="button">EN</button>
       </div>
-    </div>
-
-    <header>
-      <section class="mast">
-        <div>
-          <h1 data-i18n="title">Codex 预设面板</h1>
-          <p class="subline" id="sourceLine"></p>
-        </div>
-        <div class="meta" id="metaLine"></div>
-      </section>
-      <aside class="status-card" id="statusCard"></aside>
     </header>
 
+    <section class="health" id="health">
+      <p class="health-title" id="healthTitle"></p>
+      <ul id="healthList"></ul>
+    </section>
+
     <section class="toolbar">
-      <input id="query" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="筛选 agents、skills、suites、路径">
-      <button data-view="all" data-i18n="views.all" class="active">全部</button>
-      <button data-view="suites" data-i18n="views.suites">Suites</button>
-      <button data-view="agents" data-i18n="views.agents">Agents</button>
-      <button data-view="skills" data-i18n="views.skills">Skills</button>
-    </section>
-
-    <section class="cards" id="metrics"></section>
-
-    <section class="grid">
-      <div>
-        <section class="panel view-block" data-block="suites">
-          <div class="panel-head">
-            <h2 data-i18n="sections.suites">Suites</h2>
-            <span class="muted" id="suiteNote"></span>
-          </div>
-          <div id="suiteList"></div>
-        </section>
-
-        <section class="panel view-block" data-block="agents">
-          <div class="panel-head">
-            <h2 data-i18n="sections.agents">Agents</h2>
-            <span class="muted" id="agentNote"></span>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th data-i18n="tables.name">名称</th><th data-i18n="tables.group">分组</th><th data-i18n="tables.nickname">别名</th><th data-i18n="tables.suites">Suites</th><th data-i18n="tables.skillHints">Skill 提示</th></tr></thead>
-              <tbody id="agentRows"></tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="panel view-block" data-block="skills">
-          <div class="panel-head">
-            <h2 data-i18n="sections.skills">Skills</h2>
-            <span class="muted" id="skillNote"></span>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th data-i18n="tables.name">名称</th><th data-i18n="tables.group">分组</th><th data-i18n="tables.scope">范围</th><th data-i18n="tables.suites">Suites</th><th data-i18n="tables.finalPath">最终路径</th></tr></thead>
-              <tbody id="skillRows"></tbody>
-            </table>
-          </div>
-        </section>
+      <input id="query" type="search" data-i18n-placeholder="searchPlaceholder" data-i18n-label="searchPlaceholder">
+      <div class="segmented" role="group" data-i18n-label="viewLabel">
+        <button data-view="all" type="button"></button>
+        <button data-view="suites" type="button"></button>
+        <button data-view="agents" type="button"></button>
+        <button data-view="skills" type="button"></button>
       </div>
-
-      <aside>
-        <section class="panel">
-          <div class="panel-head">
-            <h2 data-i18n="sections.runtime">Runtime</h2>
-            <span class="muted" id="runtimeNote"></span>
-          </div>
-          <table>
-            <thead><tr><th data-i18n="tables.name">名称</th><th data-i18n="tables.status">状态</th><th data-i18n="tables.suite">Suite</th></tr></thead>
-            <tbody id="runtimeRows"></tbody>
-          </table>
-        </section>
-
-        <section class="panel">
-          <div class="panel-head">
-            <h2 data-i18n="sections.issues">Issues</h2>
-            <span class="muted" id="issueNote"></span>
-          </div>
-          <div class="issue-list" id="issueList"></div>
-        </section>
-      </aside>
     </section>
+
+    <section class="block" data-block="suites"><h2><span data-i18n="sections.suites">Suites</span><span class="count" id="suiteNote"></span></h2><div id="suiteList"></div></section>
+    <section class="block" data-block="agents"><h2><span data-i18n="sections.agents">Agents</span><span class="count" id="agentNote"></span></h2><div class="table-wrap" id="agentTable"></div></section>
+    <section class="block" data-block="skills"><h2><span data-i18n="sections.skills">Skills</span><span class="count" id="skillNote"></span></h2><div class="table-wrap" id="skillTable"></div></section>
+
+    <details class="sources">
+      <summary data-i18n="sources">数据来源和统计</summary>
+      <dl id="sourceList"></dl>
+    </details>
   </main>
 
   <script>
@@ -558,10 +174,21 @@
       zh: {
         title: 'Codex 预设面板',
         searchPlaceholder: '筛选 agents、skills、suites、路径',
-        generated: '生成',
+        generated: '生成于',
+        viewLabel: '显示哪些',
+        sources: '数据来源和统计',
+        clear: '清除筛选',
+        noMatch: (q, name) => `没有符合“${q}”的 ${name}`,
+        health: {
+          good: '运行目录都已连接，没有问题',
+          clean: '没有发现问题',
+          disconnected: (n, total) => (total === 1 ? '运行目录没有连接' : `${n} 个运行目录没有连接，共 ${total} 个`),
+          errors: (n) => `有 ${n} 个错误要处理`,
+          warnings: (n) => `有 ${n} 个警告`
+        },
         config: '配置',
         views: { all: '全部', suites: 'Suites', agents: 'Agents', skills: 'Skills' },
-        sections: { suites: 'Suites', agents: 'Agents', skills: 'Skills', runtime: 'Runtime', issues: 'Issues' },
+        sections: { suites: 'Suites', agents: 'Agents', skills: 'Skills' },
         tables: {
           name: '名称',
           group: '分组',
@@ -570,39 +197,28 @@
           skillHints: 'Skill 提示',
           scope: '范围',
           finalPath: '最终路径',
-          status: '状态',
           suite: 'Suite'
         },
         metrics: {
           groups: '分组',
-          agents: 'Agents',
-          skills: 'Skills',
           privateSkills: '私有 Skills',
-          suites: 'Suites',
           agentLinks: 'Agent 链接',
-          skillLinks: 'Skill 链接',
-          issues: 'Issues'
+          skillLinks: 'Skill 链接'
         },
         statusCard: {
           suitesRoot: 'suites 根目录',
           privateRoots: '私有根目录',
-          publicRoots: '公开根目录',
-          runtimeConnected: 'runtime 连接'
+          publicRoots: '公开根目录'
         },
         labels: {
           none: '无',
-          default: '默认',
           unknown: '未知',
-          publicSafe: 'public-safe',
-          noSuites: '没有匹配的 suite。',
-          noIssues: '没有问题'
+          noSuites: '还没有 suite。用插件安装时不需要它'
         },
         counts: {
           agents: (n) => `${n} 个 Agent`,
           skills: (n) => `${n} 个 Skill`,
-          private: (n) => `${n} 个私有 Skill`,
-          connected: (n, total) => `${n}/${total} 已连接`,
-          issues: (errors, warnings) => `${errors} 个错误，${warnings} 个警告`
+          private: (n) => `${n} 个私有 Skill`
         },
         status: {
           connected: '已连接',
@@ -634,10 +250,21 @@
       en: {
         title: 'Codex Preset Dashboard',
         searchPlaceholder: 'Filter agents, skills, suites, paths',
-        generated: 'generated',
-        config: 'config',
+        generated: 'Generated',
+        viewLabel: 'Show',
+        sources: 'Data sources and counts',
+        clear: 'Clear filter',
+        noMatch: (q, name) => `No ${name.toLowerCase()}s match “${q}”`,
+        health: {
+          good: 'All runtime folders are connected, no issues',
+          clean: 'No issues found',
+          disconnected: (n, total) => (total === 1 ? 'The runtime folder is not connected' : `${n} of ${total} runtime folders are not connected`),
+          errors: (n) => `${n} ${n === 1 ? 'error needs' : 'errors need'} attention`,
+          warnings: (n) => `${n} ${n === 1 ? 'warning' : 'warnings'}`
+        },
+        config: 'Config',
         views: { all: 'All', suites: 'Suites', agents: 'Agents', skills: 'Skills' },
-        sections: { suites: 'Suites', agents: 'Agents', skills: 'Skills', runtime: 'Runtime', issues: 'Issues' },
+        sections: { suites: 'Suites', agents: 'Agents', skills: 'Skills' },
         tables: {
           name: 'Name',
           group: 'Group',
@@ -646,39 +273,28 @@
           skillHints: 'Skill Hints',
           scope: 'Scope',
           finalPath: 'Final Path',
-          status: 'Status',
           suite: 'Suite'
         },
         metrics: {
           groups: 'Groups',
-          agents: 'Agents',
-          skills: 'Skills',
-          privateSkills: 'Private Skills',
-          suites: 'Suites',
-          agentLinks: 'Agent Links',
-          skillLinks: 'Skill Links',
-          issues: 'Issues'
+          privateSkills: 'Private skills',
+          agentLinks: 'Agent links',
+          skillLinks: 'Skill links'
         },
         statusCard: {
-          suitesRoot: 'suites root',
-          privateRoots: 'private roots',
-          publicRoots: 'public roots',
-          runtimeConnected: 'runtime connected'
+          suitesRoot: 'Suites root',
+          privateRoots: 'Private roots',
+          publicRoots: 'Public roots'
         },
         labels: {
           none: 'none',
-          default: 'default',
           unknown: 'unknown',
-          publicSafe: 'public-safe',
-          noSuites: 'No suites match.',
-          noIssues: 'no issues'
+          noSuites: 'No suites yet. Plugin installs do not need them'
         },
         counts: {
           agents: (n) => `${n} agents`,
           skills: (n) => `${n} skills`,
-          private: (n) => `${n} private`,
-          connected: (n, total) => `${n}/${total} connected`,
-          issues: (errors, warnings) => `${errors} errors, ${warnings} warnings`
+          private: (n) => `${n} private`
         },
         status: {
           connected: 'connected',
@@ -728,7 +344,6 @@
       const table = messages[lang][group] || {};
       return table[raw] || table[raw.toLowerCase()] || raw;
     };
-    const pill = (text, cls = '', displayText) => `<span class="pill ${cls}">${esc((displayText ?? text) || getMessage('labels.none'))}</span>`;
     const statusClass = (status) => {
       if (['connected', 'valid', 'ok'].includes(status)) return 'ok';
       if (['error', 'wrong-target', 'occupied'].includes(status)) return 'bad';
@@ -738,137 +353,119 @@
     };
     const includes = (item, q) => JSON.stringify(item).toLowerCase().includes(q);
 
+    const stateMark = (status, text) => `<span class="state ${statusClass(status)}">${esc(text)}</span>`;
+    // 在来源目录里的路径只显示后半段，完整路径放在提示里。
+    const shortPath = (path) => {
+      const root = `${state.source.codex_root}/`;
+      return String(path).startsWith(root) ? String(path).slice(root.length) : String(path);
+    };
+
     function applyTranslations() {
       document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
       document.title = getMessage('title');
-      document.querySelectorAll('[data-i18n]').forEach((el) => {
-        el.textContent = getMessage(el.dataset.i18n);
-      });
-      document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
-        el.setAttribute('placeholder', getMessage(el.dataset.i18nPlaceholder));
-      });
-      document.querySelectorAll('button[data-lang]').forEach((button) => {
-        button.classList.toggle('active', button.dataset.lang === lang);
+      document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = getMessage(el.dataset.i18n); });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = getMessage(el.dataset.i18nPlaceholder); });
+      document.querySelectorAll('[data-i18n-label]').forEach((el) => { el.setAttribute('aria-label', getMessage(el.dataset.i18nLabel)); });
+      document.querySelectorAll('button[data-lang]').forEach((button) => { button.setAttribute('aria-pressed', button.dataset.lang === lang); });
+      const totals = { suites: state.suites.length, agents: state.agents.length, skills: state.skills.length };
+      document.querySelectorAll('button[data-view]').forEach((button) => {
+        const count = totals[button.dataset.view];
+        button.innerHTML = `${esc(getMessage(`views.${button.dataset.view}`))}${count === undefined ? '' : ` <span class="count">${count}</span>`}`;
       });
     }
 
     function renderHeader() {
-      $('sourceLine').textContent = `${state.source.name} | ${state.source.codex_root}`;
-      $('metaLine').textContent = `${getMessage('generated')} ${state.generated_at} | ${getMessage('config')} ${state.config_path}`;
-      const items = [
+      const when = new Date(state.generated_at);
+      const shown = Number.isNaN(when.getTime()) ? state.generated_at : new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'short' }).format(when);
+      $('metaLine').textContent = `${getMessage('generated')} ${shown}`;
+    }
+
+    // 有错误先说错误，其次是没连上的目录，再次是警告。下面的列表也按这个顺序，最后是已经连上的目录。
+    function renderHealth() {
+      const s = state.summary;
+      const text = messages[lang].health;
+      const missing = state.runtimes.filter((item) => statusClass(item.status) !== 'ok');
+      const [level, title] = s.errors ? ['bad', text.errors(s.errors)]
+        : missing.length ? ['warn', text.disconnected(missing.length, state.runtimes.length)]
+          : s.warnings ? ['warn', text.warnings(s.warnings)] : ['ok', state.runtimes.length ? text.good : text.clean];
+      $('health').dataset.level = level;
+      $('healthTitle').textContent = title;
+      const issueRow = (item) => `<li>${stateMark(item.severity, label(item.severity, 'status'))}<div>${esc(item.message)}<div class="muted path">${esc([label(item.area, 'areas'), item.path].filter(Boolean).join('  '))}</div></div></li>`;
+      const runtimeRow = (item) => `<li>${stateMark(item.status, label(item.status, 'status'))}<div><strong>${esc(item.name)}</strong> <span class="muted">${esc(getMessage('tables.suite'))} ${esc(item.expected_suite)}</span><div class="muted path">${esc(item.path)}</div></div></li>`;
+      const errors = state.issues.filter((item) => item.severity === 'error');
+      // 没连上的目录自己占一行，扫描时给它记的那条警告不再重复列出。
+      const warnings = state.issues.filter((item) => item.severity !== 'error' && !(item.area === 'runtime' && missing.some((runtime) => runtime.path === item.path)));
+      const connected = state.runtimes.filter((item) => !missing.includes(item));
+      $('healthList').innerHTML = [...errors.map(issueRow), ...missing.map(runtimeRow), ...warnings.map(issueRow), ...connected.map(runtimeRow)].join('');
+    }
+
+    function renderSources() {
+      const s = state.summary;
+      const rows = [
+        [getMessage('config'), state.config_path],
+        [state.source.name, state.source.codex_root],
         [getMessage('statusCard.suitesRoot'), state.source.suites_root],
         [getMessage('statusCard.privateRoots'), state.source.private_roots.length],
         [getMessage('statusCard.publicRoots'), state.source.public_roots.length],
-        [getMessage('statusCard.runtimeConnected'), messages[lang].counts.connected(state.summary.connected_runtimes, state.summary.runtimes)],
-      ];
-      $('statusCard').innerHTML = items.map(([k, v]) => `
-        <div class="status-line"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>
-      `).join('');
-    }
-
-    function renderMetrics() {
-      const s = state.summary;
-      const metrics = [
         [getMessage('metrics.groups'), s.groups],
-        [getMessage('metrics.agents'), s.agents],
-        [getMessage('metrics.skills'), s.skills],
         [getMessage('metrics.privateSkills'), s.private_skills],
-        [getMessage('metrics.suites'), s.suites],
         [getMessage('metrics.agentLinks'), s.suite_agent_links],
         [getMessage('metrics.skillLinks'), s.suite_skill_links],
-        [getMessage('metrics.issues'), s.issues],
       ];
-      $('metrics').innerHTML = metrics.map(([metricLabel, value]) => `
-        <article class="metric"><strong>${esc(value)}</strong><span>${esc(metricLabel)}</span></article>
-      `).join('');
+      $('sourceList').innerHTML = rows.map(([name, value]) => `<dt>${esc(name)}</dt><dd>${esc(value)}</dd>`).join('');
     }
+
+    const empty = (q, name) => `<div class="empty">${esc(q ? messages[lang].noMatch(q, name) : getMessage('labels.noSuites'))}${q ? `<button type="button" data-clear>${esc(getMessage('clear'))}</button>` : ''}</div>`;
+    // 整列都没有数据时不显示这一列。
+    const table = (rows, columns) => {
+      const shown = columns.filter((column) => column.always || rows.some((row) => column.text(row)));
+      return `<table><thead><tr>${shown.map((column) => `<th>${esc(column.title)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${shown.map((column) => `<td${column.short ? ' class="short"' : ''}>${column.html ? column.html(row) : esc(column.text(row))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    };
+    const list = (values) => (values || []).join(lang === 'zh' ? '、' : ', ');
 
     function renderSuites(q) {
       const suites = state.suites.filter((item) => includes(item, q));
-      $('suiteNote').textContent = `${suites.length}/${state.suites.length}`;
+      $('suiteNote').textContent = q ? `${suites.length}/${state.suites.length}` : '';
       $('suiteList').innerHTML = suites.map((suite, index) => `
         <details ${index < 2 ? 'open' : ''}>
-          <summary>
-            <strong class="mono">${esc(suite.name)}</strong>
-            ${pill(`${suite.agent_count} agents`, '', messages[lang].counts.agents(suite.agent_count))}
-            ${pill(`${suite.skill_count} skills`, '', messages[lang].counts.skills(suite.skill_count))}
-            ${suite.private_skill_count ? pill(`${suite.private_skill_count} private`, 'private', messages[lang].counts.private(suite.private_skill_count)) : pill('public-safe', 'ok', getMessage('labels.publicSafe'))}
-          </summary>
+          <summary><strong>${esc(suite.name)}</strong><span class="muted">${esc(messages[lang].counts.agents(suite.agent_count))}</span><span class="muted">${esc(messages[lang].counts.skills(suite.skill_count))}</span>${suite.private_skill_count ? `<span class="tag">${esc(messages[lang].counts.private(suite.private_skill_count))}</span>` : ''}</summary>
           <div class="suite-body">
-            <div class="mini-list">
-              ${suite.agents.map((item) => `
-                <div class="row"><span class="mono">${esc(item.name)}</span>${pill(item.source_group || 'unknown', '', item.source_group || getMessage('labels.unknown'))}</div>
-              `).join('')}
-            </div>
-            <div class="mini-list">
-              ${suite.skills.map((item) => `
-                <div class="row"><span class="mono">${esc(item.name)}</span>${pill(item.source_scope || 'unknown', statusClass(item.source_scope), label(item.source_scope || 'unknown', 'scopes'))}</div>
-              `).join('')}
-            </div>
+            <div>${suite.agents.map((item) => `<div class="row"><span>${esc(item.name)}</span><span class="muted">${esc(item.source_group || getMessage('labels.unknown'))}</span></div>`).join('')}</div>
+            <div>${suite.skills.map((item) => `<div class="row"><span>${esc(item.name)}</span>${item.source_scope === 'private' ? `<span class="tag">${esc(label('private', 'scopes'))}</span>` : `<span class="muted">${esc(label(item.source_scope || 'unknown', 'scopes'))}</span>`}</div>`).join('')}</div>
           </div>
-        </details>
-      `).join('') || `<div class="issue"><span class="muted">${esc(getMessage('labels.noSuites'))}</span></div>`;
+        </details>`).join('') || empty(q, 'suite');
     }
 
     function renderAgents(q) {
       const agents = state.agents.filter((item) => includes(item, q));
-      $('agentNote').textContent = `${agents.length}/${state.agents.length}`;
-      $('agentRows').innerHTML = agents.map((item) => `
-        <tr>
-          <td><code>${esc(item.name)}</code></td>
-          <td>${pill(item.group)}</td>
-          <td class="mono">${esc(item.nickname || '')}</td>
-          <td>${(item.used_by_suites || []).map((x) => pill(x)).join(' ') || `<span class="dim">${esc(getMessage('labels.none'))}</span>`}</td>
-          <td>${(item.recommended_skills || []).map((x) => pill(x)).join(' ') || `<span class="dim">${esc(getMessage('labels.none'))}</span>`}</td>
-        </tr>
-      `).join('');
+      $('agentNote').textContent = q ? `${agents.length}/${state.agents.length}` : '';
+      $('agentTable').innerHTML = agents.length ? table(agents, [
+        { title: getMessage('tables.name'), always: true, text: (item) => item.name },
+        { title: getMessage('tables.group'), always: true, short: true, text: (item) => item.group },
+        { title: getMessage('tables.nickname'), short: true, text: (item) => item.nickname || '' },
+        { title: getMessage('tables.suites'), text: (item) => list(item.used_by_suites) },
+        { title: getMessage('tables.skillHints'), text: (item) => list(item.recommended_skills) },
+      ]) : empty(q, 'Agent');
     }
 
     function renderSkills(q) {
       const skills = state.skills.filter((item) => includes(item, q));
-      $('skillNote').textContent = `${skills.length}/${state.skills.length}`;
-      $('skillRows').innerHTML = skills.map((item) => `
-        <tr>
-          <td><code>${esc(item.name)}</code></td>
-          <td>${pill(item.group)}</td>
-          <td>${pill(item.scope, statusClass(item.scope), label(item.scope, 'scopes'))}</td>
-          <td>${(item.used_by_suites || []).map((x) => pill(x)).join(' ') || `<span class="dim">${esc(getMessage('labels.none'))}</span>`}</td>
-          <td><code>${esc(item.realpath)}</code></td>
-        </tr>
-      `).join('');
-    }
-
-    function renderRuntime() {
-      $('runtimeNote').textContent = messages[lang].counts.connected(state.summary.connected_runtimes, state.summary.runtimes);
-      $('runtimeRows').innerHTML = state.runtimes.map((item) => `
-        <tr>
-          <td><code>${esc(item.name)}</code><br><span class="muted">${esc(item.path)}</span></td>
-          <td>${pill(item.status, statusClass(item.status), label(item.status, 'status'))}</td>
-          <td><code>${esc(item.expected_suite)}</code></td>
-        </tr>
-      `).join('');
-    }
-
-    function renderIssues() {
-      $('issueNote').textContent = messages[lang].counts.issues(state.summary.errors, state.summary.warnings);
-      $('issueList').innerHTML = state.issues.length ? state.issues.map((item) => `
-        <article class="issue">
-          ${pill(item.severity, statusClass(item.severity), label(item.severity, 'status'))}
-          ${pill(item.area, '', label(item.area, 'areas'))}
-          <div style="margin-top:8px">${esc(item.message)}</div>
-          ${item.path ? `<code>${esc(item.path)}</code>` : ''}
-        </article>
-      `).join('') : `<article class="issue">${pill('ok', 'ok', label('ok', 'status'))} ${esc(getMessage('labels.noIssues'))}</article>`;
+      $('skillNote').textContent = q ? `${skills.length}/${state.skills.length}` : '';
+      $('skillTable').innerHTML = skills.length ? table(skills, [
+        { title: getMessage('tables.name'), always: true, text: (item) => item.name },
+        { title: getMessage('tables.group'), always: true, short: true, text: (item) => item.group },
+        { title: getMessage('tables.scope'), always: true, text: (item) => item.scope, html: (item) => (item.scope === 'private' ? `<span class="tag">${esc(label(item.scope, 'scopes'))}</span>` : esc(label(item.scope, 'scopes'))) },
+        { title: getMessage('tables.suites'), text: (item) => list(item.used_by_suites) },
+        { title: getMessage('tables.finalPath'), always: true, text: (item) => item.realpath, html: (item) => `<span class="muted path" title="${esc(item.realpath)}">${esc(shortPath(item.realpath))}</span>` },
+      ]) : empty(q, 'Skill');
     }
 
     function applyView() {
       document.querySelectorAll('[data-block]').forEach((el) => {
-        const show = activeView === 'all' || el.dataset.block === activeView;
-        el.classList.toggle('hidden', !show);
+        const unused = el.dataset.block === 'suites' && state.suites.length === 0 && activeView === 'all';
+        el.classList.toggle('hidden', unused || (activeView !== 'all' && el.dataset.block !== activeView));
       });
-      document.querySelectorAll('button[data-view]').forEach((button) => {
-        button.classList.toggle('active', button.dataset.view === activeView);
-      });
+      document.querySelectorAll('button[data-view]').forEach((button) => { button.setAttribute('aria-pressed', button.dataset.view === activeView); });
     }
 
     function renderLists() {
@@ -882,11 +479,17 @@
     function renderAll() {
       applyTranslations();
       renderHeader();
-      renderMetrics();
-      renderRuntime();
-      renderIssues();
+      renderHealth();
+      renderSources();
       renderLists();
     }
+
+    document.addEventListener('click', (event) => {
+      if (!event.target.closest('[data-clear]')) return;
+      $('query').value = '';
+      renderLists();
+      $('query').focus();
+    });
 
     renderAll();
 

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Design Build"
+  short_description: "Build a new page or component, from a design file when there is one."
+policy:
+  allow_implicit_invocation: false

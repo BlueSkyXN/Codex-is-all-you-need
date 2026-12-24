@@ -1,0 +1,5 @@
+interface:
+  display_name: "Design Review"
+  short_description: "List what is wrong with a page, without changing code."
+policy:
+  allow_implicit_invocation: true

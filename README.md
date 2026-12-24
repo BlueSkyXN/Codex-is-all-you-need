@@ -66,6 +66,7 @@ plugins/
   codex-next/                      # installable skills plugin
   agents-md-builder/               # shared AGENTS.md hierarchy design
   adlc-next/                       # delegated software task plugin
+  design-next/                     # product UI design, review, and polish plugin
   computer-use-on-demand/          # macOS desktop bridge for local MCP clients
   visual-brainstorming/            # opt-in local visual comparison plugin
 
@@ -205,6 +206,21 @@ codex plugin add adlc-next@codex-is-all-you-need
 
 See [plugins/adlc-next/README.md](plugins/adlc-next/README.md) for its skills,
 task file, and invocation boundary.
+
+Design Next is a separate plugin for designing and improving product interfaces.
+It builds new pages, from a design file when there is one, reviews rendered
+pages, polishes round by round, offers directions to choose from, researches how
+good products solve a problem, checks real states and worst-case data, handles
+motion, and turns scattered styles into a `DESIGN.md`. Its skills run on their
+commands; only the read-only `uxuidesign-review` also starts when you ask for a
+judgment on an interface:
+
+```bash
+codex plugin add design-next@codex-is-all-you-need
+```
+
+See [plugins/design-next/README.md](plugins/design-next/README.md) for its skills,
+rendered examples, and page scripts.
 
 Computer Use On Demand connects ZCode and Antigravity CLI to the Computer Use runtime in the ChatGPT desktop app on macOS. Install the setup skill in Codex with the following command.
 

@@ -1,0 +1,199 @@
+# Design Next
+
+Design Next is a standalone plugin for designing and improving product
+interfaces: dashboards, admin panels, tools, settings, and web apps. Its skills
+look at the rendered page first, back judgments with measured values, and fix
+structure before surface. Skill text is written in Chinese.
+
+## Skills
+
+| Skill | Use it to | Changes code | Ends when |
+|---|---|---|---|
+| `uxuidesign-build` | Make a new page, dialog, form, or component, from a design file when there is one | Yes | The rendered result holds with long and missing data, or its remaining gaps are listed |
+| `uxuidesign-review` | Find what is wrong with a page or a change, or how it differs from a design file | No | Findings are listed with position, measured value, impact, and fix |
+| `uxuidesign-polish` | Improve an interface that keeps falling short | Yes | No blocking or important finding remains and two rounds add no new important one |
+| `uxuidesign-explore` | Get two or three structurally different directions to click through | Only after you choose | One direction is built and the prototype is removed |
+| `uxuidesign-research` | Learn how good products solve one problem, or how a site or effect was built | No | One recommendation, or an explanation, is given with checked evidence |
+| `uxuidesign-states` | Check states, worst-case data, widths, phones, and keyboard use | Only when asked | Every reachable state is seen or listed as not seen |
+| `uxuidesign-motion` | Decide whether something should move, then build, fix, or remove it | Yes, unless you only ask | Motion survives interruption and reduced motion |
+| `uxuidesign-system` | Write `DESIGN.md`, merge one-off styles, add a dark theme, and record rules | Only for merging and themes | Rules, open conflicts, and kept exceptions are recorded |
+
+The skills wait to be called. Seven run only when you type their command:
+
+```text
+$design-next:uxuidesign-polish    # Codex
+/design-next:uxuidesign-polish    # Claude Code
+```
+
+Only `uxuidesign-review` can also start from a plain request, and only when you
+ask for a judgment on an interface. It never changes code.
+
+Not covered: brand identity, illustration, video and 3D, formal accessibility
+certification, and full native app guidelines.
+
+## What the skills leave to you
+
+- **Starting.** The seven command-only skills set `allow_implicit_invocation:
+  false` for Codex and `disable-model-invocation: true` for Claude Code, so their
+  descriptions stay out of the model's skill list. In Claude Code, a scheduled
+  task or `/loop` passes their commands to the model as plain text.
+- **Chaining.** No skill starts another. When a result calls for different work,
+  it names the skill to use and stops.
+- **Scope.** Edits stay on the pages or parts you name. Changes to shared
+  components, tokens, or navigation that reach other pages are described first.
+  Polishing stops after three rounds unless you asked it to go on.
+- **Delivery.** Commits, pushes, pull requests, and deployments follow your
+  request and the project's instructions.
+
+`disable-model-invocation` is not an Agent Skills specification field, so
+validators that accept only specification fields reject it. Install the skills as
+this plugin rather than as separate uploads.
+
+## Open these first
+
+Each is a single file; open it in a browser.
+
+- [Good and bad examples](skills/uxuidesign-review/assets/examples.html):
+  seventeen pairs with the same content, from hierarchy and forms to number
+  formats, failed loads, and overflow.
+- [A finished list page](skills/uxuidesign-build/assets/list-page.html): filters,
+  selection across pages, a dialog with validation and saving, and loading,
+  empty, and failed states you can switch to.
+- [Style specimens](skills/uxuidesign-explore/assets/styles.html): one page drawn
+  in eight styles, switched with the arrow keys.
+
+[PROMPTS.md](PROMPTS.md) has twenty standalone prompts for tools that cannot
+install the plugin.
+
+## The rule library
+
+The skills share one library of rules, values, and good and bad examples. Each
+topic has one source file:
+
+| Topic | File |
+|---|---|
+| Check order, page modes, default values | [criteria](skills/uxuidesign-review/references/criteria.md) |
+| Running the scripts, reading results, marking screenshots | [measuring](skills/uxuidesign-review/references/measuring.md) |
+| Building from a design file and checking against it | [from-design](skills/uxuidesign-build/references/from-design.md) |
+| Layout, type, color, surfaces and icons | [layout](skills/uxuidesign-review/references/layout.md), [typography](skills/uxuidesign-review/references/typography.md), [color](skills/uxuidesign-review/references/color.md), [visual-details](skills/uxuidesign-review/references/visual-details.md) |
+| Components, forms and saving, copy, accessibility | [components](skills/uxuidesign-review/references/components.md), [forms](skills/uxuidesign-review/references/forms.md), [copy](skills/uxuidesign-review/references/copy.md), [accessibility](skills/uxuidesign-review/references/accessibility.md) |
+| Numbers, dates, missing values, masking | [data-format](skills/uxuidesign-review/references/data-format.md) |
+| Home pages, dashboards, lists, details, settings, boards, graphs, navigation | [page-types](skills/uxuidesign-review/references/page-types.md), [dashboard-patterns](skills/uxuidesign-review/references/dashboard-patterns.md) |
+| Search, sign-in, multi-step flows, check pages, task lists, imports, approvals, docs, AI chat and agents | [page-types-flow](skills/uxuidesign-review/references/page-types-flow.md) |
+| Public websites, landing pages, pricing | [page-types-public](skills/uxuidesign-review/references/page-types-public.md) |
+| A full page worked through, with before and after numbers | [case-status-panel](skills/uxuidesign-polish/references/case-status-panel.md) |
+| Charts, task flow, generated-looking patterns | [charts](skills/uxuidesign-review/references/charts.md), [task-flow](skills/uxuidesign-review/references/task-flow.md), [ai-tells](skills/uxuidesign-review/references/ai-tells.md) |
+| States, failure causes, phones, worst-case data | [state-patterns](skills/uxuidesign-states/references/state-patterns.md), [failure-signatures](skills/uxuidesign-states/references/failure-signatures.md), [mobile-web](skills/uxuidesign-states/references/mobile-web.md), [worst-case-data](skills/uxuidesign-states/references/worst-case-data.md) |
+| Motion | [values](skills/uxuidesign-motion/references/values.md), [recipes](skills/uxuidesign-motion/references/recipes.md), [fixes](skills/uxuidesign-motion/references/fixes.md), [vocabulary](skills/uxuidesign-motion/references/vocabulary.md) |
+| Benchmarks, measured product values, reading how a page was built | [benchmark](skills/uxuidesign-research/references/benchmark.md), [reference-values](skills/uxuidesign-research/references/reference-values.md), [dissect](skills/uxuidesign-research/references/dissect.md) |
+| Where to read the original of a detail or visual effect | [vibe-tips](skills/uxuidesign-research/references/vibe-tips.md) |
+| Direction and styles | [direction](skills/uxuidesign-explore/references/direction.md), [styles](skills/uxuidesign-explore/references/styles.md) |
+| Tokens, naming, a page that shows the rules | [tokens](skills/uxuidesign-system/references/tokens.md), [showcase](skills/uxuidesign-system/references/showcase.md) |
+
+**Conflicting advice.** The sources disagree on many points, such as how long a
+dialog should animate or whether bold text is allowed.
+[conflicts](skills/uxuidesign-review/references/conflicts.md) lists each
+disagreement, the choice made here, and when to depart from it. Existing project
+tokens, components, and design documents override all of it.
+
+## Page scripts
+
+The scripts leave the page as it was and send nothing anywhere.
+
+| Script | Reports |
+|---|---|
+| [measure.js](skills/uxuidesign-review/scripts/measure.js) | List density, overflow, clipped text and controls, text that spills over its neighbors, sits under another element, or stays transparent, names squeezed into narrow columns, raw values such as `undefined`, line length, type sizes, control heights, radii, spacing, contrast failures, small targets, unnamed controls, nested cards, and common template patterns. With Playwright also text that phones never show, invisible keyboard focus, dark mode contrast, and motion that ignores the reduced motion setting |
+| [inventory.js](skills/uxuidesign-review/scripts/inventory.js) | Every heading, link, button, field, column header, and detail label on the page, one per line, so a diff shows what a redesign dropped |
+| [dissect.js](skills/uxuidesign-research/scripts/dissect.js) | Design tokens and what they resolve to, the type scale, the layers behind visual effects, shadows, transitions and running animations, breakpoints, fonts, and evidence about the stack |
+
+- With Playwright, run the file as a function that receives `page`. `measure.js`
+  covers 1440, 1024, 390, and 320 wide in one call, scrolls the page once, and
+  restores the window size and scroll position.
+- With a tool that only evaluates page scripts, serve the folder on localhost and
+  load the file with a script tag instead of pasting it.
+  [measuring](skills/uxuidesign-review/references/measuring.md) has the snippet.
+- Some browser tools only read files inside the project. The skills then copy
+  the script to an untracked folder in the project and remove it afterwards.
+
+They do not see iframes, closed shadow roots, or hover styles. Contrast on
+gradients uses the least favorable color stop, and text on images is counted as
+not measured. The skills still work without a browser and report the visual part
+as not reviewed.
+
+## Package layout
+
+```text
+plugins/design-next/
+├── .codex-plugin/plugin.json
+├── .claude-plugin/plugin.json
+├── README.md, PROMPTS.md, THIRD_PARTY_NOTICES.md
+├── LICENSES/
+└── skills/
+    ├── uxuidesign-build/      SKILL.md, references/from-design.md, assets/list-page.html
+    ├── uxuidesign-review/     SKILL.md, references/, scripts/measure.js, scripts/inventory.js, assets/examples.html
+    ├── uxuidesign-polish/     SKILL.md, references/case-status-panel.md
+    ├── uxuidesign-explore/    SKILL.md, references/, assets/switcher.html, assets/styles.html
+    ├── uxuidesign-research/   SKILL.md, references/, scripts/dissect.js
+    ├── uxuidesign-states/     SKILL.md, references/
+    ├── uxuidesign-motion/     SKILL.md, references/
+    └── uxuidesign-system/     SKILL.md, references/, assets/DESIGN.template.md
+```
+
+Skills read each other's `references/`, `assets/`, and `scripts/` by relative
+path, so install the whole plugin rather than copying a single skill. Skills are
+plugin-only and have no `examples/catalog/` mirror.
+
+## Install
+
+Codex:
+
+```bash
+codex plugin marketplace add https://github.com/BlueSkyXN/Codex-is-all-you-need.git
+codex plugin add design-next@codex-is-all-you-need
+```
+
+Claude Code:
+
+```bash
+claude plugin marketplace add https://github.com/BlueSkyXN/Codex-is-all-you-need.git
+claude plugin install design-next@codex-is-all-you-need
+```
+
+If the marketplace was added earlier with an explicit sparse path list, re-add
+it with `plugins/design-next` included, as described for
+[Visual Brainstorming](../visual-brainstorming/README.md#existing-sparse-marketplace-installs).
+
+## Local development
+
+```bash
+python3 scripts/check_skill_metadata.py check --base-ref origin/main
+claude plugin validate --strict plugins/design-next
+git diff --check -- plugins/design-next
+```
+
+- After changing `measure.js`, run it on `examples.html?side=bad`,
+  `examples.html?side=good`, and `list-page.html`. The first must report the
+  planted defects. The good side may report only one name in `clippedText`,
+  shortened with its full text in `title`. The list page may report only its
+  table header in `width390.missingText`, which phones replace with a sort menu.
+- After editing a CSS sample, load it in a browser once; agents copy samples as
+  written.
+
+## Status
+
+Checked in Chromium: the three scripts on test pages and public sites, the CSS
+and script samples in the library except one Tailwind-only snippet, the main
+motion recipes, the switcher with three working variants, and the pages above at
+desktop and phone width. The build steps were followed once to make the list
+page, and the review and polish steps once on a copy of this repository's
+dashboard. Not yet checked: which plain requests start the review skill, the
+other skills on representative projects, real phones, and screen readers.
+
+## Sources and license
+
+Design Next follows the repository license declared in the root `LICENSE` file.
+It adapts rules, examples, and code from works under the MIT, Apache 2.0, and
+CC BY 4.0 licenses. From public works without an open license it takes ideas and
+facts only and links to the originals.
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists each work, its owner, and
+what was used; those terms apply to this plugin only.

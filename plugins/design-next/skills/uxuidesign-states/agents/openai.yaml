@@ -1,0 +1,5 @@
+interface:
+  display_name: "Design States"
+  short_description: "Check states, worst-case data, widths, and keyboard use."
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Design Polish"
+  short_description: "Improve a named interface round by round."
+policy:
+  allow_implicit_invocation: false

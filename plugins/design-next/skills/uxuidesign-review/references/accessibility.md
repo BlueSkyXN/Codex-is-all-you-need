@@ -83,6 +83,7 @@ Esc 每次只关最上面一层。
 ## 8. 缩放和偏好设置
 
 - 不禁止缩放。`maximum-scale=1` 和 `user-scalable=no` 去掉。
+- 用户可以自己调大文字间距。行高 1.5、段距 2em、字距 0.12em、词距 0.16em 时，文字不能被裁掉或叠在一起（WCAG 1.4.12）。写死高度的按钮和标签最容易出问题，改用 `min-height`。
 - 320px 宽时没有横向滚动，表格、地图、代码块在自己的容器里滚。
 - `prefers-reduced-motion`：去掉位移、缩放、视差和自动播放，保留淡入淡出和加载提示。
 - `prefers-reduced-transparency`：半透明面板换成实色。

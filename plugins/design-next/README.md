@@ -55,8 +55,8 @@ this plugin rather than as separate uploads.
 Each is a single file; open it in a browser.
 
 - [Good and bad examples](skills/uxuidesign-review/assets/examples.html):
-  seventeen pairs with the same content, from hierarchy and forms to number
-  formats, failed loads, and overflow.
+  nineteen pairs with the same content, from hierarchy, type, and forms to
+  number formats, failed loads, and overflow.
 - [A finished list page](skills/uxuidesign-build/assets/list-page.html): filters,
   selection across pages, a dialog with validation and saving, and loading,
   empty, and failed states you can switch to.
@@ -64,7 +64,7 @@ Each is a single file; open it in a browser.
   in eight styles, switched with the arrow keys.
 - [Motion lab](skills/uxuidesign-motion/assets/motion-lab.html) compares interrupted motion, save feedback, digit changes, and filtered results. Choose **看差异** to pause at the point where the two examples diverge. Drag either handle, change the simulated response, or replay at 0.1×. All data stays in the page.
 
-[PROMPTS.md](PROMPTS.md) has twenty standalone prompts for tools that cannot
+[PROMPTS.md](PROMPTS.md) has twenty-one standalone prompts for tools that cannot
 install the plugin.
 
 ## The rule library
@@ -79,6 +79,7 @@ topic has one source file:
 | Running the scripts, reading results, marking screenshots | [measuring](skills/uxuidesign-review/references/measuring.md) |
 | Building from a design file and checking against it | [from-design](skills/uxuidesign-build/references/from-design.md) |
 | Layout, type, color, surfaces and icons | [layout](skills/uxuidesign-review/references/layout.md), [typography](skills/uxuidesign-review/references/typography.md), [color](skills/uxuidesign-review/references/color.md), [visual-details](skills/uxuidesign-review/references/visual-details.md) |
+| Choosing, loading, pairing, and verifying fonts | [fonts](skills/uxuidesign-review/references/fonts.md) |
 | Components, forms and saving, copy, accessibility | [components](skills/uxuidesign-review/references/components.md), [forms](skills/uxuidesign-review/references/forms.md), [copy](skills/uxuidesign-review/references/copy.md), [accessibility](skills/uxuidesign-review/references/accessibility.md) |
 | Numbers, dates, missing values, masking | [data-format](skills/uxuidesign-review/references/data-format.md) |
 | Home pages, dashboards, lists, details, settings, boards, graphs, navigation | [page-types](skills/uxuidesign-review/references/page-types.md), [dashboard-patterns](skills/uxuidesign-review/references/dashboard-patterns.md) |
@@ -105,13 +106,14 @@ The scripts leave the page as it was and send nothing anywhere.
 
 | Script | Reports |
 |---|---|
-| [measure.js](skills/uxuidesign-review/scripts/measure.js) | List density, overflow, clipped text and controls, text that spills over its neighbors, sits under another element, or stays transparent, names squeezed into narrow columns, raw values such as `undefined`, line length, type sizes, control heights, radii, spacing, contrast failures, small targets, unnamed controls, nested cards, and common template patterns. With Playwright also text that phones never show, invisible keyboard focus, dark mode contrast, and motion that ignores the reduced motion setting |
+| [measure.js](skills/uxuidesign-review/scripts/measure.js) | List density, overflow, clipped text and controls, text that spills over its neighbors, sits under another element, or stays transparent, names squeezed into narrow columns, raw values such as `undefined`, longest line, numbers split from their units, font files that failed or were never applied, synthesized bold and italic, type sizes, control heights, radii, spacing, contrast failures, small targets, unnamed controls, nested cards, and common template patterns. With Playwright also text that phones never show, bad breaks at six more phone widths, the fonts actually rendered (Chromium only), invisible keyboard focus, dark mode contrast, and motion that ignores the reduced motion setting |
 | [inventory.js](skills/uxuidesign-review/scripts/inventory.js) | Every heading, link, button, field, column header, and detail label on the page, one per line, so a diff shows what a redesign dropped |
 | [dissect.js](skills/uxuidesign-research/scripts/dissect.js) | Design tokens and what they resolve to, the type scale, the layers behind visual effects, shadows, transitions and running animations, breakpoints, fonts, and evidence about the stack |
 
 - With Playwright, run the file as a function that receives `page`. `measure.js`
-  covers 1440, 1024, 390, and 320 wide in one call, scrolls the page once, and
-  restores the window size and scroll position.
+  covers 1440, 1024, 390, and 320 wide in one call, checks line breaks at other
+  phone widths, scrolls the page once, and restores the window size and scroll
+  position.
 - With a tool that only evaluates page scripts, serve the folder on localhost and
   load the file with a script tag instead of pasting it.
   [measuring](skills/uxuidesign-review/references/measuring.md) has the snippet.
@@ -179,7 +181,8 @@ git diff --check -- plugins/design-next
   planted defects. The good side may report only one name in `clippedText`,
   shortened with its full text in `title`. The list page may report only its
   table header in `width390.missingText`, which phones replace with a sort menu.
-  Run it on the motion lab too. The SVG before the main heading must not interrupt the scan or count as a text label.
+  On the [type check page](../../tests/design_next_type.html), compare the
+  result with the list in its opening comment. Run it on the motion lab too. The SVG before the main heading must not interrupt the scan or count as a text label.
 - After editing a CSS sample, load it in a browser once; agents copy samples as
   written.
 - For the motion lab, [replay the four comparisons](../../tests/design_next_scenarios.md#动效对照页) at desktop and phone widths. Include a reversed seek and a change to the system motion preference.
@@ -193,7 +196,8 @@ motion recipes, the switcher with three working variants, and the pages above at
 desktop and phone width. The build steps were followed once to make the list
 page, and the review and polish steps once on a copy of this repository's
 dashboard. Not yet checked: which plain requests start the review skill, the
-other skills on representative projects, real phones, and screen readers.
+other skills on representative projects, real phones, Windows fonts, and screen
+readers.
 
 ## Sources and license
 

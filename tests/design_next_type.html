@@ -1,0 +1,48 @@
+<!doctype html>
+<!--
+  Design Next 测量脚本的排版检查页。由本机服务打开，对它运行 measure.js，应当得到：
+  readability.longLines   只有 .long 和 .latin。.fine、.mixed 每行不超过 45 个字宽，不报
+  readability.lonelyEnd   只有 .lonely
+  phoneBreaks             #space 和 #nodes 在 360 前后断开，#tight 在更窄的宽度断开，#kept 始终不报
+  fonts.failedFiles       Missing Brand 400
+  fonts.notApplied        Missing Brand、Not Loaded
+  fonts.synthesized       Only Regular 没有 700、没有斜体；中文写了斜体
+  .pair 里并排的金额和上下叠放的指标不报 splitUnits，.note 的上标不算单独一行
+  断开的具体宽度随系统字体变化，以 macOS 的苹方为准。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排版检查页</title>
+<style>
+  @font-face { font-family: "Missing Brand"; src: url("missing-on-purpose.woff2") format("woff2"); }
+  @font-face { font-family: "Only Regular"; font-weight: 400; src: local("HelveticaNeue"), local("Helvetica"), local("Arial"); }
+  body { margin: 0; padding: 0 16px; font: 16px/1.6 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  h1, h2 { margin: 16px 0; font-size: 24px; line-height: 1.4; font-weight: 600; }
+  .keep { white-space: nowrap; }
+  .lonely { width: 9.5em; }
+  .long { width: 50em; } .fine { width: 40em; } .mixed { width: 44em; } .latin { width: 760px; } .note { width: 300px; }
+  .note span { font-size: 10px; vertical-align: super; }
+  .pair { display: flex; gap: 8px; } .big { font-size: 32px; }
+</style>
+</head>
+<body>
+<h1 id="space">蓝牙耳机 Pro X2 限时 299 元</h1>
+<h2 id="tight">蓝牙耳机Pro X2限时299元</h2>
+<h2 id="nodes">蓝牙耳机 Pro X2 限时 <b>299</b> 元</h2>
+<h2 id="kept">蓝牙耳机 Pro X2 限时 <span class="keep">299 元</span></h2>
+<h2 class="lonely">把排产质检发货放一张表</h2>
+<p class="long">每行过长会让视线回到下一行开头时找错位置每行过短又会频繁打断句子因此正文的宽度应当根据实际字形和内容语言来确定而不是只看容器写了多少像素或者照搬别处的数值这一段共三行最后一行只剩几个字</p>
+<p class="fine">每行过长会让视线回到下一行开头时找错位置每行过短又会频繁打断句子因此正文的宽度应当根据实际字形和内容语言来确定而不是只看容器写了多少像素或者照搬别处的数值这一段共三行最后一行只剩几个字</p>
+<p class="mixed">安装 plugin marketplace 里的 Design Next 之后，输入 uxuidesign-review 就能评审界面，它会读取 rendered page 的真实数值，再对照 typography 和 layout 两份规则给出位置、证据和改法，中间不改代码。</p>
+<p class="latin">The measure decides how easily the eye finds the next line. When lines run far past seventy five characters, readers lose their place on the return sweep and start again. Short lines break the rhythm. Done.</p>
+<p class="note">水的化学式<span>注1</span>和二氧化碳<span>注2</span>都写成下标形式，这里检查上标不会被算成单独一行。</p>
+<p style="font-family: 'Missing Brand', 'PingFang SC', sans-serif">字体文件加载失败 Brand</p>
+<p style="font-family: 'Not Loaded', 'PingFang SC', sans-serif">写了名字却没有加载 Brand</p>
+<p style="font-family: 'Only Regular', 'PingFang SC', sans-serif">Regular <strong>Fake bold</strong> <em>Fake italic</em></p>
+<p><em>中文斜体</em></p>
+<div class="pair"><b class="big">299</b><span>元起</span></div>
+<div class="pair"><div><div class="big">128</div><div>台设备</div></div></div>
+</body>
+</html>

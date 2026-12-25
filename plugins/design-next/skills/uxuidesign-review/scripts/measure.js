@@ -1,10 +1,11 @@
 async function measure(page) {
-  // 测量界面的实际数值：列表密度、溢出、截断、字号、行长、控件高度、圆角、间距、对比度和常见套路。
+  // 测量界面的实际数值：列表密度、溢出、截断、字号、行长、断行、字体、控件高度、圆角、间距、对比度和常见套路。
   // 不改动页面。结果里没有出现的项，表示没有发现。怎么运行、怎么读结果见 ../references/measuring.md。
   //
   // 两种用法：
   // 1. Playwright：把本文件作为 (page) => 结果 的函数执行。依次测 1440、1024、390、320 四个宽度，
-  //    再走一遍 Tab 键、深色模式和“减少动态效果”，结束后恢复原来的窗口、滚动位置和设置。
+  //    另在六种手机宽度上查断行，读出实际使用的字体，再走一遍 Tab 键、深色模式和“减少动态效果”，
+  //    结束后恢复原来的窗口、滚动位置和设置。
   // 2. 只能在页面里执行脚本的工具或浏览器控制台：不传参数调用，只测当前状态。
   if (page && typeof page.evaluate === 'function') {
     const original = page.viewportSize();
@@ -39,8 +40,59 @@ async function measure(page) {
           : compact({ page: about, density, overflow, missingText, clippedText, spilledText, coveredText, crampedText, readability, contrast, controls: compact({ under24px, unnamed, cutOff, fieldTextUnder16 }) });
     }
 
-    // 键盘：从页面开头按 Tab，看焦点停在哪里、看不看得出来、有没有被固定栏盖住。
+    // 断行只在某几个宽度出现，再试几种常见的手机宽度。
+    const breaks = new Map();
+    for (const width of [430, 412, 375, 360, 344, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.waitForTimeout(150);
+      for (const [kind, found] of Object.entries(await page.evaluate(measure, { breaksOnly: true }))) {
+        for (const { example } of found.items) {
+          const key = `${kind} ${example}`;
+          breaks.set(key, { kind, example, widths: [...(breaks.get(key)?.widths || []), width] });
+        }
+      }
+    }
+    if (breaks.size) report.phoneBreaks = [...breaks.values()].slice(0, 12);
+
+    // 实际用了哪款字体。没安装、没加载成功或缺字时，浏览器会换成别的，从样式里看不出来。
     await page.setViewportSize({ width: 1440, height: 900 });
+    try {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('DOM.enable');
+      await cdp.send('CSS.enable');
+      await cdp.send('DOM.getDocument');
+      // 每种“字体加字重”挑一个文字最多、没有子元素的代表。
+      const pick = () => {
+        const groups = {};
+        for (const el of document.body.querySelectorAll('*')) {
+          const text = el.childElementCount ? '' : el.textContent.trim();
+          if (!text || /^(SCRIPT|STYLE|OPTION)$/.test(el.tagName) || !el.checkVisibility?.()) continue;
+          const style = getComputedStyle(el);
+          const key = `${style.fontFamily.split(',')[0].replace(/["']/g, '')} ${style.fontWeight}${/[\u3400-\u9fff]/.test(text) ? '，含中文' : ''}`;
+          if (!groups[key] || groups[key].textContent.trim().length < text.length) groups[key] = el;
+        }
+        return groups;
+      };
+      const { result: groups } = await cdp.send('Runtime.evaluate', { expression: `(${pick})()` });
+      const { result: samples } = await cdp.send('Runtime.getProperties', { objectId: groups.objectId, ownProperties: true });
+      report.renderedFonts = [];
+      for (const { name, value } of samples.filter((item) => item.enumerable && item.value?.objectId).slice(0, 14)) {
+        const { nodeId } = await cdp.send('DOM.requestNode', { objectId: value.objectId });
+        const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+        // 可变字体的字重藏在名字里，例如 wght2580000 是十六进制的 600。
+        const rendered = new Set(fonts.sort((a, b) => b.glyphCount - a.glyphCount).map((font) => {
+          const [face, axes = ''] = (font.postScriptName || font.familyName).split(/_(.*)/);
+          const weight = axes.match(/wght([0-9A-F]+)0000/);
+          return `${face}${weight ? ` ${parseInt(weight[1], 16)}` : ''}${font.isCustomFont ? '（网页字体）' : ''}`;
+        }));
+        report.renderedFonts.push(`${name} → ${[...rendered].join('、')}`);
+      }
+      await cdp.detach();
+    } catch {
+      report.renderedFonts = '读不到，只有 Chromium 提供';
+    }
+
+    // 键盘：从页面开头按 Tab，看焦点停在哪里、看不看得出来、有没有被固定栏盖住。
     const probe = await page.evaluateHandle(() => {
       // 焦点环有时画在外壳上，所以连同往上四层一起比。
       const near = (el) => { const list = []; for (let node = el; node && list.length < 5; node = node.parentElement) list.push(node); return list; };
@@ -111,6 +163,8 @@ async function measure(page) {
 
   const CAP = 12;
   const scrolled = page?.scrolled === true;
+  // 字体换上来之后文字会重新折行，等它加载完再量，最多等 3 秒。
+  await Promise.race([document.fonts.ready, new Promise((done) => setTimeout(done, 3000))]);
 
   const elements = [];
   const collect = (root) => {
@@ -244,6 +298,90 @@ async function measure(page) {
   const texts = shown.filter((el) => ownText(el) && !['SCRIPT', 'STYLE', 'OPTION'].includes(el.tagName));
   const viewWidth = document.documentElement.clientWidth;
 
+  // 一段连续排版的文字节点，包括行内的链接和加粗，不包括嵌套的块。
+  const flow = (el) => [...el.childNodes].flatMap((node) => {
+    if (node.nodeType === Node.TEXT_NODE) return node.data.trim() ? [node] : [];
+    return node instanceof HTMLElement && /^(inline|contents)/.test(css(node).display) ? flow(node) : [];
+  });
+  const marker = document.createRange();
+  // 实际折成几行，每行多宽。字号不同的行内文字顶部不齐，竖直方向重叠一半以上就算同一行。
+  const lineWidths = (nodes) => {
+    const lines = [];
+    const rects = nodes.flatMap((node) => {
+      marker.selectNodeContents(node);
+      return [...marker.getClientRects()];
+    }).filter((rect) => rect.width > 0).sort((a, b) => a.top - b.top);
+    for (const rect of rects) {
+      const line = lines[lines.length - 1];
+      if (line && Math.min(line.bottom, rect.bottom) - Math.max(line.top, rect.top) >= Math.min(line.bottom - line.top, rect.height) / 2) {
+        Object.assign(line, { left: Math.min(line.left, rect.left), right: Math.max(line.right, rect.right), bottom: Math.max(line.bottom, rect.bottom) });
+      } else {
+        lines.push({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
+      }
+    }
+    return lines.map((line) => line.right - line.left);
+  };
+
+  // 标题和 40 字以内的短文字：数字和单位有没有分在两行，大字的最后一行是不是只剩一两个字。
+  const splitUnits = [];
+  const lonelyEnd = [];
+  const numberUnit = /(?:\d|(?<=\d\s?)[万亿])\s*([元万亿台件个条项人次天年月日周时分秒度米吨克升倍折页份张套箱辆名位级岁%℃]|(?:小时|[kcmμ]?m|k?g|[KMGT]B|kW|MPa|ms)(?![A-Za-z]))/g;
+  const blockOf = (el) => {
+    let node = el;
+    while (parentOf(node) && /^(inline|contents)/.test(css(node).display)) node = parentOf(node);
+    return node;
+  };
+  for (const el of new Set(texts.map(blockOf))) {
+    const nodes = flow(el);
+    const text = nodes.map((node) => node.data).join('');
+    const heading = /^H[1-6]$/.test(el.tagName);
+    if (text.trim().length < 4 || (text.trim().length > 40 && !heading) || el.querySelector('br')) continue;
+    const boxAt = (index) => {
+      let rest = index;
+      for (const node of nodes) {
+        if (rest < node.data.length) {
+          marker.setStart(node, rest);
+          marker.setEnd(node, rest + 1);
+          return marker.getClientRects()[0];
+        }
+        rest -= node.data.length;
+      }
+      return undefined;
+    };
+    // 同一行时单位在数字右边；跑到数字左边，说明换行了。
+    const split = [...text.matchAll(numberUnit)].find((match) => {
+      const number = boxAt(match.index);
+      const unit = boxAt(match.index + match[0].length - match[1].length);
+      return number && unit && unit.left < number.right - 1;
+    });
+    if (split) {
+      splitUnits.push([el, { split: `${text.slice(0, split.index + 1).match(/[\d,.]+$/)?.[0] || ''} / ${split[1]}` }]);
+      continue;
+    }
+    const size = num(css(el).fontSize);
+    if (!heading && size < 18) continue;
+    const widths = lineWidths(nodes);
+    if (widths.length >= 2 && widths[widths.length - 1] < size * 2.2 && Math.max(...widths) >= size * 6) lonelyEnd.push([el, { lines: widths.length }]);
+  }
+  if (page?.breaksOnly) return Object.fromEntries(Object.entries({ splitUnits: listed(splitUnits), lonelyEnd: listed(lonelyEnd) }).filter(([, found]) => found.total));
+
+  // 字体：页面声明的字体文件，加载失败的不算。
+  const faces = new Map();
+  const failedFiles = new Set();
+  const plain = (name) => name.trim().replace(/["']/g, '');
+  for (const face of document.fonts) {
+    const family = plain(face.family);
+    if (!faces.has(family)) faces.set(family, []);
+    if (face.status === 'error') failedFiles.add(`${family} ${face.weight.replace('normal', '400')}${face.style === 'normal' ? '' : ' 斜体'}`);
+    else faces.get(family).push({ loaded: face.status === 'loaded', range: face.unicodeRange, italic: face.style !== 'normal', heaviest: Math.max(...face.weight.replace('normal', '400').replace('bold', '700').split(' ').map(Number)) });
+  }
+  // 字体文件可以只管一部分字符，例如只修引号的字体，不能拿它判断正文。
+  const covers = (range, letter) => range.split(',').some((part) => {
+    const [from, to = from] = part.trim().slice(2).split('-');
+    return letter >= parseInt(from.replaceAll('?', '0'), 16) && letter <= parseInt(to.replaceAll('?', 'F'), 16);
+  });
+  const synthesized = tally();
+
   // 文字
   const sizes = tally();
   const weights = tally();
@@ -291,7 +429,8 @@ async function measure(page) {
     const weight = Number(style.fontWeight);
     sizes.add(size, el, chars);
     weights.add(weight, el, chars);
-    families.add(style.fontFamily.split(',')[0].replace(/["']/g, ''), el, chars);
+    const family = plain(style.fontFamily.split(',')[0]);
+    families.add(family, el, chars);
 
     const bases = backdrops(el);
     const ink = rgba(style.color);
@@ -315,6 +454,15 @@ async function measure(page) {
     const chinese = (all.match(cjk) || []).length > all.length * 0.3;
 
     const own = ownText(el);
+    // 没有对应的字体文件时，浏览器把常规体描粗、推斜来代替。中文字体都没有斜体。
+    const letter = own.match(/[A-Za-z0-9]/)?.[0].codePointAt(0);
+    const files = letter ? (faces.get(family) || []).filter((face) => face.loaded && covers(face.range, letter)) : [];
+    const slanted = style.fontStyle !== 'normal';
+    if (slanted && (own.match(cjk) || []).length > 1) synthesized.add('中文写了斜体', el);
+    else if (files.length) {
+      if (weight >= 600 && files.every((face) => face.heaviest < 600)) synthesized.add(`${family} 没有 ${weight} 的字体文件`, el);
+      else if (slanted && !files.some((face) => face.italic)) synthesized.add(`${family} 没有斜体文件`, el);
+    }
     if ((rawValue.test(own) || (messageKey.test(own) && !fileOrHost.test(own))) && !inCode(el)) leftovers.push([el, { text: own.slice(0, 40) }]);
 
     // 文字离自己所在的卡片边缘有多远。
@@ -366,12 +514,15 @@ async function measure(page) {
       if (cutX || cutY) clipped.push([el, { direction: cutX ? 'x' : 'y', text: ownText(el).slice(0, 60) }]);
       if ((cutX || cutY) && !el.title && !el.getAttribute('aria-label') && !el.closest('[title]')) clippedSilently += 1;
 
-      // 行长和行距只看真正折行的文字。中文按 45 字、其他按 80 个字符算过长。
+      // 行长和行距只看真正折行的文字，行长取最长的一行。中文按 45 字、其他按 80 个字符算过长。
       const leading = style.lineHeight === 'normal' ? size * 1.2 : parseFloat(style.lineHeight);
       const inner = el.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
       const lines = Math.round(inner / leading);
       if (lines >= 2 && chars >= all.length * 0.6 && !all.includes('\n')) {
-        const perLine = Math.round(all.length / lines);
+        const widths = lineWidths(flow(el));
+        const widest = Math.max(0, ...widths);
+        // 中文一个字宽等于字号，半角字符自然只算半个。
+        const perLine = Math.round(chinese ? widest / size : (all.length * widest) / widths.reduce((sum, width) => sum + width, 0));
         if (perLine > (chinese ? 45 : 80)) longLines.push([el, { perLine, lines }]);
         if (lines >= 3 && leading / size < (chinese ? 1.4 : 1.3)) tightLines.push([el, { lineHeight: num(leading / size), lines }]);
         if (style.textAlign === 'justify' && !chinese) justified.push([el]);
@@ -660,6 +811,20 @@ async function measure(page) {
   const bodySize = sizes.top(1).items[0]?.value;
   const largest = Math.max(0, ...headings.map((el) => num(css(el).fontSize)));
 
+  // 排在第一位却没有用上的字体。网页字体看加载状态；其余和两种通用字体比宽度，都一样就是没有安装。
+  const generic = /^(serif|sans-serif|monospace|cursive|fantasy|math|emoji|system-ui|ui-.+|-apple-system|BlinkMacSystemFont)$/i;
+  const installed = (name) => ['serif', 'monospace'].some((fallback) => {
+    const [named, bare] = [`"${name}", ${fallback}`, fallback].map((font) => {
+      ctx.font = `72px ${font}`;
+      return ctx.measureText('mmwwiill 0123 永国排').width;
+    });
+    return Math.abs(named - bare) > 0.1;
+  });
+  // 一款字体常切成很多片，没用到的片不会下载，所以只在有失败、又一片都没成功时才算没用上。
+  const failed = (name) => [...failedFiles].some((file) => file.startsWith(`${name} `)) && !faces.get(name).some((face) => face.loaded);
+  const notApplied = families.top(20).items.filter(({ value }) => (faces.has(value) ? failed(value) : !generic.test(value) && !installed(value)))
+    .map(({ value, count, example }) => ({ family: value, why: faces.has(value) ? '字体文件加载失败' : '没有加载，这台机器也没有安装', characters: count, example }));
+
   // 去掉空的分组，减少输出。
   const prune = (value) => {
     if (Array.isArray(value)) return value.map(prune);
@@ -683,7 +848,8 @@ async function measure(page) {
     invisibleText: listed(invisible),
     leftovers: listed(leftovers),
     crampedText: listed(cramped),
-    readability: { longLines: listed(longLines), tightLines: listed(tightLines), squeezed: listed(squeezed), justified: listed(justified), trackedText: listed(tracked), skippedHeadings: listed(skipped), crowdedHeadings: listed(crowded) },
+    readability: { longLines: listed(longLines), tightLines: listed(tightLines), squeezed: listed(squeezed), justified: listed(justified), trackedText: listed(tracked), skippedHeadings: listed(skipped), crowdedHeadings: listed(crowded), splitUnits: listed(splitUnits), lonelyEnd: listed(lonelyEnd) },
+    fonts: { failedFiles: [...failedFiles], notApplied, synthesized: synthesized.top() },
     contrast: { failing: { distinct: fails.distinct, items: fails.items.map((item) => ({ ...item, ...contrastDetail.get(item.value) })) }, notMeasured: contrastUnknown || undefined },
     brokenImages: listed(brokenImages),
     imagesWithoutAlt: listed(noAlt),

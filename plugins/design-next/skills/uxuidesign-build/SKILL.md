@@ -43,6 +43,7 @@ metadata:
 | 按钮、选择控件、弹窗、表格操作、筛选 | [components.md](../uxuidesign-review/references/components.md) |
 | 表单和设置项：结构、报错句式、怎么保存 | [forms.md](../uxuidesign-review/references/forms.md) |
 | 数字、金额、时间、空值、脱敏 | [data-format.md](../uxuidesign-review/references/data-format.md) |
+| 大标题、价格、长文、中英文混排 | [typography.md](../uxuidesign-review/references/typography.md)；要加载字体再读 [fonts.md](../uxuidesign-review/references/fonts.md) |
 | 图表 | [charts.md](../uxuidesign-review/references/charts.md) |
 
 只读用得上的一节，**记下哪几条适用**，第 4 节要拿它们逐条对照。项目没有规范时，尺寸用 [criteria.md](../uxuidesign-review/references/criteria.md) 的默认数值。

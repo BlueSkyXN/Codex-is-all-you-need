@@ -51,6 +51,8 @@ metadata:
 | 官网、落地页、定价 | [references/page-types-public.md](references/page-types-public.md) |
 | 有图表 | [references/charts.md](references/charts.md) |
 | 用户关心“AI 味”，或测量结果有 `tells` | [references/ai-tells.md](references/ai-tells.md) |
+| 文字看着散、换行别扭 | [references/typography.md](references/typography.md) 第 3、4 节 |
+| 加载了字体文件，或测量结果有 `fonts` | [references/fonts.md](references/fonts.md) 第 3、5 节 |
 | 指定了对标产品 | [对标方法](../uxuidesign-research/references/benchmark.md) |
 | 两条建议互相矛盾 | [references/conflicts.md](references/conflicts.md) |
 

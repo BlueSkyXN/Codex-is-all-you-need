@@ -1,18 +1,38 @@
 {
   "name": "computer-use-on-demand",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "On-demand macOS desktop actions for local MCP clients, with a bounded runtime lifetime.",
   "author": {
     "name": "BlueSkyXN",
     "url": "https://github.com/BlueSkyXN"
   },
+  "homepage": "https://github.com/BlueSkyXN/Codex-is-all-you-need/tree/main/plugins/computer-use-on-demand",
   "repository": "https://github.com/BlueSkyXN/Codex-is-all-you-need",
+  "license": "GPL-3.0-only",
+  "keywords": [
+    "codex",
+    "macos",
+    "computer-use",
+    "mcp",
+    "desktop-automation",
+    "workflow"
+  ],
   "skills": "./skills/",
   "interface": {
     "displayName": "Computer Use On Demand",
     "shortDescription": "Run bounded macOS desktop actions from local MCP clients.",
+    "longDescription": "Computer Use On Demand provides a local macOS stdio MCP bridge and operational skill for clients such as ZCode and Antigravity CLI. Each approved computer_use call launches a fresh Codex Computer Use runtime bound to an explicitly allowlisted app, runs a short batch of desktop actions, and tears down the runtime and process group before returning.",
     "developerName": "BlueSkyXN",
     "category": "Productivity",
-    "capabilities": ["Skills", "Workflow"]
+    "capabilities": [
+      "Skills",
+      "Workflow"
+    ],
+    "defaultPrompt": [
+      "Use $computer-use-on-demand:computer-use-on-demand to configure and verify the on-demand macOS Computer Use MCP bridge.",
+      "用 $computer-use-on-demand:computer-use-on-demand 配置或验收本机 Computer Use MCP 桥接，或排查调用后残留的桌面活动。"
+    ],
+    "brandColor": "#0284C7",
+    "websiteURL": "https://github.com/BlueSkyXN/Codex-is-all-you-need"
   }
 }

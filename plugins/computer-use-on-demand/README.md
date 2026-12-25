@@ -1,63 +1,142 @@
 # Computer Use On Demand
 
-一个给 ZCode 和 Antigravity CLI 使用的 macOS 本机 MCP。它在需要操作桌面时复用已安装的 Codex Computer Use 运行时。要求 Python 3.11 或更新版本，以及安装在 `/Applications` 或 `~/Applications` 并已启用 Computer Use 的 ChatGPT 桌面版。底层进程由 ChatGPT.app 自带的 Node 启动。
+一个给 ZCode 和 Antigravity CLI 使用的 macOS 本机 MCP 桥接。客户端空闲时不拉起桌面运行时；仅在收到合法的 `computer_use` 调用时，通过 ChatGPT.app 自带的 Node 启动专用 Codex Computer Use 运行时，并在响应返回前完成收尾。
 
-## 运行方式
+## 前置条件（macOS）
 
-MCP 通过 stdio 提供工具列表。收到一次合法的 `computer_use` 调用后，才启动一个专用运行时并绑定获准的应用。一次调用最多执行 12 个动作，可组合观察、截图、点击、输入和按键。同一批动作在同一个运行时内执行。成功时发送 `Stop`，失败、超时或取消时发送 `Interrupt`，随后关闭启动器并清理本次调用进程组中余下的进程。
+- **Python 3.11+（必须使用绝对路径）**：macOS 自带的 `/usr/bin/python3`（通常为 3.9.6）会在启动或 `--check` 时直接退出（退出码 `1`）。ZCode 等 GUI 客户端常默认继承系统 `PATH` 并命中 `/usr/bin/python3`，因此配置 `command` 与 `agy mcp add` 时应先检查路径，再写入 Python 3.11+ 的绝对路径（如 `/opt/homebrew/bin/python3` 或 `/usr/local/bin/python3`）：
 
-客户端可以长期开着 MCP 连接。每次实际操作都建立新运行时，返回响应前完成收尾。多步交互可以把已知动作合成一次调用，遇到依赖新界面状态的步骤时，再根据观察结果发下一次调用。
+~~~bash
+which python3 && python3 --version
+~~~
 
-`COMPUTER_USE_ALLOWED_APPS` 是用户配置的应用名列表，默认空。桥接器只接受绑定本次所选应用的确认请求。要求打开 URL 或填写表单的请求会被拒绝。通过 MCP 返回的界面文字和截图由所选客户端处理，可能进入该客户端的模型上下文。
+- **ChatGPT 桌面版与运行时**：ChatGPT.app 安装在 `/Applications` 或 `~/Applications` 且已启用 Computer Use，同时已就绪 `Codex Computer Use.app`（由运行时清单中的 `SKY_CUA_SERVICE_PATH` 指定）。
+- **macOS 系统权限**：在「系统设置 → 隐私与安全性」中为相关运行时授予**辅助功能（Accessibility）**与**屏幕录制（Screen Recording）**权限。
+
+## 运行方式与 `COMPUTER_USE_ALLOWED_APPS`
+
+MCP 通过 stdio 暴露 `computer_use` 工具，并在 `tools/list` 描述中动态展示当前允许的应用列表。收到一次合法调用后，桥接器获取本机互斥锁，启动专用运行时并绑定获准应用，在单次会话内执行 1–12 个动作（单次调用超时 45 秒）。成功时发送 `Stop`；失败、超时或收到 `notifications/cancelled` 时，先对在途 JS 请求发送 `notifications/cancelled`，再发送 `Interrupt`，随后关闭启动器并清理本次调用进程组内的全部残留进程。
+
+- **`COMPUTER_USE_ALLOWED_APPS` 规则**：默认为空（未配置时所有调用都会被拒绝）。使用英文逗号 `,` 分隔多个应用名，自动忽略首尾空白且匹配不区分大小写；含空格的名称可用引号包裹整个环境变量值，例如 `"Calculator,Notes"` 或 `"Calculator, System Settings"`。
+- **应用名格式**：填入 macOS 授权弹窗 `Allow Computer Use to use "<app>"?` 中显示的应用名称（如 `Calculator`、`Notes`），切勿填 Bundle ID（如 `com.apple.calculator`）或 `.app` 路径。
+- **授权与数据边界**：桥接器只接受无额外字段、空表单且精确匹配本次目标应用的确认请求；要求打开 URL、填写表单字段或在关闭阶段迟到的请求均会被拒绝。返回的界面文本与截图由客户端处理，可能进入模型上下文。
+
+## 定位 `bridge.py` 与前置检查
+
+根据安装方式找到 `bridge.py` 的绝对路径：
+
+- 仓库检出：`<repo>/plugins/computer-use-on-demand/bridge.py`
+- Release 解压目录：`<release>/plugins/computer-use-on-demand/bridge.py`
+- Codex 插件缓存：`~/.codex/plugins/cache/codex-is-all-you-need/computer-use-on-demand/{version}/bridge.py`
+
+注册客户端前，先用 Python 3.11+ 绝对路径运行只读发现检查（不会启动桌面运行时）：
+
+~~~bash
+/opt/homebrew/bin/python3 /path/to/computer-use-on-demand/bridge.py --check
+~~~
+
+`--check` 会依次校验 Python `>= 3.11`、macOS 平台、`.mcp.json` 中的 `node_repl` / `node` / `native.mjs`，以及（若清单声明）`SKY_CUA_SERVICE_PATH` 指向的 `Codex Computer Use.app` 是否存在；通过后输出检测到的 Python 版本与当前 `COMPUTER_USE_ALLOWED_APPS` 状态。
 
 ## 配置本机客户端
 
-将路径换成插件目录里 `bridge.py` 的绝对路径。先检查运行时发现，这一步只读取已安装的配置。
+将下方示例中的 `/opt/homebrew/bin/python3` 替换为本机 Python 3.11+ 绝对路径，将 `/path/to/computer-use-on-demand/bridge.py` 替换为实际路径。首次验收建议先把 `COMPUTER_USE_ALLOWED_APPS` 设为 `"Calculator"`，验收通过后再按需扩展为多应用（如 `"Calculator,Notes"`）。
 
-~~~bash
-python3 /path/to/computer-use-on-demand/bridge.py --check
-~~~
+### ZCode
 
-**ZCode** 在本地会话使用。到「设置 → MCP → 新建 MCP 服务器 → 完整配置」粘贴以下配置。
+在 ZCode 中打开「设置 → MCP → 新建 MCP 服务器 → 完整配置」，保留已有服务器条目并新增：
 
 ~~~json
 {
   "mcpServers": {
     "computer-use-on-demand": {
       "type": "stdio",
-      "command": "python3",
+      "command": "/opt/homebrew/bin/python3",
       "args": ["/path/to/computer-use-on-demand/bridge.py"],
-      "env": {"COMPUTER_USE_ALLOWED_APPS": "Calculator"}
+      "env": {
+        "COMPUTER_USE_ALLOWED_APPS": "Calculator,Notes"
+      }
     }
   }
 }
 ~~~
 
-**Antigravity CLI** 可以运行以下命令，也可以在测试项目的 `.agents/mcp_config.json` 使用上面的 `mcpServers` 结构。命令注册到用户级配置。
+### Antigravity CLI（`agy`）
+
+运行以下命令注册到用户级配置 `~/.gemini/config/mcp_config.json`：
 
 ~~~bash
 agy mcp add \
-  --env COMPUTER_USE_ALLOWED_APPS=Calculator \
-  computer-use-on-demand python3 /path/to/computer-use-on-demand/bridge.py
+  --env "COMPUTER_USE_ALLOWED_APPS=Calculator,Notes" \
+  computer-use-on-demand /opt/homebrew/bin/python3 /path/to/computer-use-on-demand/bridge.py
 ~~~
 
-重载后的客户端会发现 `computer_use`。例如，这个调用打开并观察 macOS 自带的计算器。
+如需手动编辑 `~/.gemini/config/mcp_config.json`（或插件自带的 `mcp_config.json`），使用以下结构（去掉 ZCode 的 `"type": "stdio"` 字段）：
+
+~~~json
+{
+  "mcpServers": {
+    "computer-use-on-demand": {
+      "command": "/opt/homebrew/bin/python3",
+      "args": ["/path/to/computer-use-on-demand/bridge.py"],
+      "env": {
+        "COMPUTER_USE_ALLOWED_APPS": "Calculator,Notes"
+      }
+    }
+  }
+}
+~~~
+
+本插件同时为 Codex 与 Claude Code marketplace 提供配置、验收与排障技能；ZCode 和 `agy` 按上述配置接入 MCP。
+
+## 支持的动作与调用示例
+
+重载客户端后即可发现 `computer_use`。以下调用打开并观察 macOS 计算器：
 
 ~~~json
 {
   "app": "Calculator",
-  "actions": [{"kind": "observe"}, {"kind": "screenshot"}]
+  "actions": [
+    {"kind": "observe"},
+    {"kind": "screenshot"}
+  ]
 }
 ~~~
 
-`click` 的 `target` 可以是辅助功能元素编号，也可以是在当前窗口截图中读到的 `[x, y]`。界面变动后重新观察再选目标。`type_text` 接收 `text`，`press_key` 接收 `key`。调用超时或提示无法确认清理时，先看共享指示器和应用内的实际结果，再决定是否重试。之前的点击或输入可能已经生效。
+每次调用支持 1–12 个动作，未使用的已知可选字段传 `null` 会被自动忽略：
 
-Codex marketplace 提供这个插件的配置技能。ZCode 和 agy 通过以上配置分别接入。
+| `kind` | 必填字段 | 可选字段与说明 |
+|---|---|---|
+| `observe` | 无 | 返回当前窗口的辅助功能树（`getAXState`） |
+| `screenshot` | 无 | 截取当前窗口图像（`getScreenshot`） |
+| `click` | `target` | `target` 为元素编号（`>= 0` 整数）或当前窗口截图中的 `[x, y]`；可选 `button`（`"left"` / `"right"` / `"middle"`，默认 `"left"`）与 `click_count`（`1`–`3`） |
+| `scroll` | `target`, `direction` | `target` 同 `click`；`direction` 为 `"up"` / `"down"` / `"left"` / `"right"`；可选 `pages`（`0.1`–`20`，按 macOS 页数而非像素滚动） |
+| `type_text` | `text` | 向当前焦点输入文本（最多 4000 字符） |
+| `press_key` | `key` | 1–100 字符，采用 xdotool 风格语法：如 `"a"`、`"Return"`、`"Tab"`、`"Escape"`、`"Up"`、`"super+c"`（macOS Command 键写作 `"super"`）、`"KP_0"`（小键盘 0） |
+| `wait` | `ms` | 等待 `50`–`5000` 毫秒（整数）；单次调用所有 `wait` 累计上限 `15000` 毫秒 |
+
+界面变化后应重新 `observe` 或 `screenshot` 再选目标。调用超时或提示无法确认清理时，先检查共享指示器与应用内的实际状态再决定是否重试，此前的点击或输入可能已经生效。
 
 ## 验收
 
-1. 打开客户端的 MCP 列表并保持空闲，确认可发现工具且没有为这条连接启动专用 Computer Use 运行时。
-2. 用计算器验收观察和点击，核对窗口里的结果，检查调用返回前专用运行时是否退出。
-3. 在另一轮取消操作，核对运行时退出，并观察这两种情况的 Computer Use 提示是否在操作结束后消失。
+1. **空闲发现**：打开客户端 MCP 列表并保持空闲，确认能发现 `computer_use` 且未启动专用 Computer Use 运行时。
+2. **计算器实测**：仅放行 `Calculator` 执行观察/截图/按键等操作，核对窗口结果并确认返回前专用运行时已退出。
+3. **取消与指示器**：在另一轮中途取消调用，确认运行时退出，并确认完成与取消两种场景下桌面 Computer Use 指示器均消失。
 
-本地运行时由 ChatGPT 桌面版更新。脚本在执行动作前核对运行时入口和已知启动参数。桌面版更新后重新跑发现检查和计算器验收。
+## 排障 / Troubleshooting
+
+- **区分正常常驻桥接与泄漏运行时**：
+
+~~~bash
+pgrep -fal 'bridge\.py|native\.mjs|node_repl|Codex Computer Use'
+ps -o pid,ppid,pgid,command -p <pids>
+~~~
+
+  客户端保持 MCP 连接期间看到常驻的 `bridge.py` 属于正常现象；ChatGPT.app / Codex 本身也可能独立运行自己的 `node_repl` 与 `Codex Computer Use.app` 进程。由本桥接造成的运行时泄漏，特征是调用结束或取消后仍有 `native.mjs` 或挂在 `bridge.py` / `native.mjs` 进程树下的子 `node_repl` 存活。终止任何进程前，先用 `ps -o pid,ppid,pgid,command -p <pids>` 核对父进程（`PPID`）与进程组（`PGID`），避免误杀 ChatGPT.app / Codex 自身进程。
+- **跨客户端互斥锁**：macOS 默认锁文件位于 `~/Library/Caches/computer-use-on-demand-{uid}.lock`（不可写时回退至 `/tmp/computer-use-on-demand-{uid}.lock`）。若持续报 `Another Computer Use call is active.`，用以下命令查看持锁进程：
+
+~~~bash
+lsof ~/Library/Caches/computer-use-on-demand-$(id -u).lock 2>/dev/null || lsof /tmp/computer-use-on-demand-$(id -u).lock
+~~~
+
+- **查看 stderr 诊断日志**：桥接器会将关键诊断写入客户端 MCP 的 stderr，包括 Python `< 3.11` 解释器提示、`elicitation/create` 拒绝原因（如弹窗应用名与 `COMPUTER_USE_ALLOWED_APPS` 不一致、URL/非空表单请求、关闭期迟到弹窗）、清理 RPC 失败记录，以及运行时异常退出时的最近 4 KiB 脱敏 stderr 摘要。
+- **ChatGPT 桌面版更新后**：底层运行时随 ChatGPT.app 更新；更新后重新运行 `--check`（核验 `.mcp.json`、`node_repl`、`node` 与 `SKY_CUA_SERVICE_PATH`）并复测 `Calculator`。

@@ -599,8 +599,9 @@ async function measure(page) {
     const before = index > 0 ? Number(headings[index - 1].tagName[1]) : level;
     if (level > before + 1) skipped.push([el, { after: `H${before}` }]);
     const above = el.previousElementSibling;
-    const text = above && isVisible(above) ? above.innerText.trim() : '';
-    if (text && text.length <= 30 && !text.includes('\n') && !above.matches('nav, a, button, time, img, svg, h1, h2, h3, h4, h5, h6')
+    if (!(above instanceof HTMLElement) || above.matches('nav, a, button, time, img, h1, h2, h3, h4, h5, h6') || !isVisible(above)) return;
+    const text = above.innerText.trim();
+    if (text && text.length <= 30 && !text.includes('\n')
       && above.getBoundingClientRect().bottom <= el.getBoundingClientRect().top + 1 && above.getBoundingClientRect().height <= 28
       && num(css(above).fontSize) <= Math.min(14, num(css(el).fontSize) * 0.75)) tells.kicker.push([above, { heading: el.innerText.trim().slice(0, 24) }]);
   });

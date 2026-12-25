@@ -64,7 +64,7 @@ Each is a single file; open it in a browser.
   in eight styles, switched with the arrow keys.
 - [Motion lab](skills/uxuidesign-motion/assets/motion-lab.html) compares interrupted motion, save feedback, digit changes, and filtered results. Choose **看差异** to pause at the point where the two examples diverge. Drag either handle, change the simulated response, or replay at 0.1×. All data stays in the page.
 
-[PROMPTS.md](PROMPTS.md) has twenty-one standalone prompts for tools that cannot
+[PROMPTS.md](PROMPTS.md) has twenty-two standalone prompts for tools that cannot
 install the plugin.
 
 ## The rule library

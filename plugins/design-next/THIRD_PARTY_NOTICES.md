@@ -81,6 +81,7 @@ originals, and contains no text, prompts, code, or images copied from them.
 |---|---|---|
 | [Vibe Design Tips](https://vibedesign.tips/zh/) and [kubai087/vibedesign-skills](https://github.com/kubai087/vibedesign-skills) | © 2026 Kubai | Rules on overlays, choice controls, loading, empty states, crowded layouts, sidebars, scroll bars, mixed Chinese and Latin text, and AI chat; an [index of all 36 tips](skills/uxuidesign-research/references/vibe-tips.md) that links to the author's own pages |
 | [Product Design](https://qoder.com/zh/marketplace/plugin?id=product-design) and [Design Review](https://qoder.com/zh/marketplace/plugin?id=official_eCpWT60l), Qoder marketplace | Their publishers | State categories, product scenarios, checking a build against its design |
+| [Mose](https://mose.lol/) | Not named on the site | What a component description should cover, what a component leaves to the page, controls beside a live preview |
 | [Drag and drop guidelines](https://atlassian.design/components/pragmatic-drag-and-drop/design-guidelines) | Atlassian | Drag preview and drop indicator values |
 | [Human Interface Guidelines, Sidebars](https://developer.apple.com/design/human-interface-guidelines/sidebars) | Apple | Sidebar behavior |
 | [Navigation basics for Windows apps](https://learn.microsoft.com/en-us/windows/apps/design/basics/navigation-basics) | Microsoft | Choosing top or left navigation |

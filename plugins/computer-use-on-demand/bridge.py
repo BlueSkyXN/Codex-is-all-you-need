@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import json
 import math
 import os
@@ -24,7 +24,6 @@ PROTOCOL = "2025-06-18"
 PROTOCOLS = {"2024-11-05", "2025-03-26", PROTOCOL, "2025-11-25"}
 FRAME_LIMIT = 32 * 1024 * 1024
 CALL_TIMEOUT = 45
-STDERR_LIMIT = 4096
 WAIT_MIN_MS = 50
 WAIT_MAX_MS = 5000
 WAIT_TOTAL_MAX_MS = 15000
@@ -32,8 +31,18 @@ MAX_ACTIONS = 12
 APP_PROMPT = re.compile(r'Allow Computer Use to use "([^"]+)"\?')
 CLICK_BUTTONS = ("left", "right", "middle")
 SCROLL_DIRECTIONS = ("up", "down", "left", "right")
-ACTION_KINDS = ("observe", "screenshot", "click", "scroll", "type_text", "press_key", "wait")
-ACTION_FIELDS = frozenset({"kind", "target", "button", "click_count", "direction", "pages", "text", "key", "ms"})
+# Each action has required and optional fields. Clients may pad unused fields with null.
+ACTION_ARGUMENTS = {
+    "observe": ((), ()),
+    "screenshot": ((), ()),
+    "click": (("target",), ("button", "click_count")),
+    "scroll": (("target", "direction"), ("pages",)),
+    "type_text": (("text",), ()),
+    "press_key": (("key",), ()),
+    "wait": (("ms",), ()),
+}
+ACTION_KINDS = tuple(ACTION_ARGUMENTS)
+ACTION_FIELDS = {"kind"}.union(*(req + opt for req, opt in ACTION_ARGUMENTS.values()))
 CLEANUP_WARNING = (
     "Could not confirm Computer Use cleanup. Check the desktop indicator "
     "and the app before retrying. Actions may already have taken effect."
@@ -76,6 +85,19 @@ TOOL = {
                     "type": "object",
                     "required": ["kind"],
                     "additionalProperties": False,
+                    "anyOf": [
+                        {
+                            "required": ["kind", *required],
+                            "properties": {
+                                "kind": {"const": kind},
+                                **{key: {"not": {"type": "null"}} for key in required},
+                                **{key: {"type": "null"} for key in sorted(
+                                    ACTION_FIELDS.difference({"kind"}, required, optional)
+                                )},
+                            },
+                        }
+                        for kind, (required, optional) in ACTION_ARGUMENTS.items()
+                    ],
                     "properties": {
                         "kind": {
                             "type": "string",
@@ -88,6 +110,7 @@ TOOL = {
                                 "or [x, y] non-negative pixel coordinates from a recent screenshot."
                             ),
                             "anyOf": [
+                                {"type": "null"},
                                 {"type": "integer", "minimum": 0},
                                 {
                                     "type": "array",
@@ -98,34 +121,34 @@ TOOL = {
                             ],
                         },
                         "button": {
-                            "type": "string",
-                            "enum": list(CLICK_BUTTONS),
+                            "type": ["string", "null"],
+                            "enum": [*CLICK_BUTTONS, None],
                             "description": "Optional mouse button for click (defaults to left).",
                         },
                         "click_count": {
-                            "type": "integer",
+                            "type": ["integer", "null"],
                             "minimum": 1,
                             "maximum": 3,
                             "description": "Optional click count for click (1=single, 2=double, 3=triple).",
                         },
                         "direction": {
-                            "type": "string",
-                            "enum": list(SCROLL_DIRECTIONS),
+                            "type": ["string", "null"],
+                            "enum": [*SCROLL_DIRECTIONS, None],
                             "description": "Scroll direction for scroll.",
                         },
                         "pages": {
-                            "type": "number",
+                            "type": ["number", "null"],
                             "minimum": 0.1,
                             "maximum": 20,
                             "description": "Optional scroll distance in pages on macOS for scroll (0.1 to 20).",
                         },
                         "text": {
-                            "type": "string",
+                            "type": ["string", "null"],
                             "maxLength": 4000,
                             "description": "Text to type into the currently focused field for type_text (up to 4000 characters).",
                         },
                         "key": {
-                            "type": "string",
+                            "type": ["string", "null"],
                             "minLength": 1,
                             "maxLength": 100,
                             "description": (
@@ -135,7 +158,7 @@ TOOL = {
                             ),
                         },
                         "ms": {
-                            "type": "integer",
+                            "type": ["integer", "null"],
                             "minimum": WAIT_MIN_MS,
                             "maximum": WAIT_MAX_MS,
                             "description": (
@@ -169,14 +192,6 @@ def ensure_python_version():
         )
         sys.stderr.write(message)
         raise SystemExit(1)
-
-
-def sanitize_log(text, max_chars=400):
-    cleaned = re.sub(r"[\x00-\x1f\x7f]+", " ", text)
-    cleaned = re.sub(r"\s+", " ", cleaned).strip()
-    if len(cleaned) > max_chars:
-        return "..." + cleaned[-(max_chars - 3):]
-    return cleaned
 
 
 def encode(message):
@@ -255,13 +270,21 @@ def native_launch():
     return [str(loader), str(shim), str(program), *args], env
 
 
+def _integer(value):
+    # JSON Schema accepts 1 and 1.0, but bool is never an integer here.
+    if type(value) is int or (type(value) is float and value.is_integer()):
+        return int(value)
+    return None
+
+
 def _parse_target(target, kind):
-    if type(target) is int and target >= 0:
-        return str(target), False
-    if isinstance(target, list) and len(target) == 2 and all(
-        type(value) is int and value >= 0 for value in target
-    ):
-        return json.dumps(target), True
+    index = _integer(target)
+    if index is not None and index >= 0:
+        return str(index), False
+    if isinstance(target, list) and len(target) == 2:
+        coords = [_integer(value) for value in target]
+        if all(value is not None and value >= 0 for value in coords):
+            return json.dumps(coords), True
     raise BridgeError(
         f"Action '{kind}' requires 'target' to be a non-negative integer element index "
         "or [x, y] non-negative integer coordinates."
@@ -281,16 +304,14 @@ def action_code(action):
             f"Unsupported action kind {kind!r}. Supported kinds: {', '.join(ACTION_KINDS)}."
         )
 
+    required, optional = ACTION_ARGUMENTS[kind]
+    extra = sorted(set(cleaned).difference({"kind"}, required, optional))
+    if extra:
+        raise BridgeError(f"Action '{kind}' does not accept field(s): {', '.join(extra)}.")
     if kind in SIMPLE_ACTIONS:
-        extra = sorted(set(cleaned) - {"kind"})
-        if extra:
-            raise BridgeError(f"Action '{kind}' does not accept field(s): {', '.join(extra)}.")
         return SIMPLE_ACTIONS[kind]
 
     if kind == "click":
-        extra = sorted(set(cleaned) - {"kind", "target", "button", "click_count"})
-        if extra:
-            raise BridgeError(f"Action 'click' does not accept field(s): {', '.join(extra)}.")
         target_js, needs_screenshot = _parse_target(cleaned.get("target"), "click")
         options = {}
         if "button" in cleaned:
@@ -301,8 +322,8 @@ def action_code(action):
                 )
             options["mouseButton"] = button
         if "click_count" in cleaned:
-            click_count = cleaned["click_count"]
-            if type(click_count) is not int or not 1 <= click_count <= 3:
+            click_count = _integer(cleaned["click_count"])
+            if click_count is None or not 1 <= click_count <= 3:
                 raise BridgeError("Action 'click' field 'click_count' must be an integer between 1 and 3.")
             options["clickCount"] = click_count
         call = (
@@ -314,9 +335,6 @@ def action_code(action):
         return call
 
     if kind == "scroll":
-        extra = sorted(set(cleaned) - {"kind", "target", "direction", "pages"})
-        if extra:
-            raise BridgeError(f"Action 'scroll' does not accept field(s): {', '.join(extra)}.")
         target_js, needs_screenshot = _parse_target(cleaned.get("target"), "scroll")
         direction = cleaned.get("direction")
         if not isinstance(direction, str) or direction not in SCROLL_DIRECTIONS:
@@ -335,29 +353,20 @@ def action_code(action):
         return call
 
     if kind == "type_text":
-        extra = sorted(set(cleaned) - {"kind", "text"})
-        if extra:
-            raise BridgeError(f"Action 'type_text' does not accept field(s): {', '.join(extra)}.")
         text = cleaned.get("text")
         if not isinstance(text, str) or len(text) > 4000:
             raise BridgeError("Action 'type_text' requires 'text' to be a string of at most 4000 characters.")
         return f"await app.typeText({json.dumps(text)});"
 
     if kind == "press_key":
-        extra = sorted(set(cleaned) - {"kind", "key"})
-        if extra:
-            raise BridgeError(f"Action 'press_key' does not accept field(s): {', '.join(extra)}.")
         key = cleaned.get("key")
         if not isinstance(key, str) or not 1 <= len(key) <= 100:
             raise BridgeError("Action 'press_key' requires 'key' to be a non-empty string of at most 100 characters.")
         return f"await app.pressKey({json.dumps(key)});"
 
     if kind == "wait":
-        extra = sorted(set(cleaned) - {"kind", "ms"})
-        if extra:
-            raise BridgeError(f"Action 'wait' does not accept field(s): {', '.join(extra)}.")
-        ms = cleaned.get("ms")
-        if type(ms) is not int or not WAIT_MIN_MS <= ms <= WAIT_MAX_MS:
+        ms = _integer(cleaned.get("ms"))
+        if ms is None or not WAIT_MIN_MS <= ms <= WAIT_MAX_MS:
             raise BridgeError(
                 f"Action 'wait' requires 'ms' to be an integer between {WAIT_MIN_MS} and {WAIT_MAX_MS}."
             )
@@ -375,7 +384,7 @@ def compile_actions(actions):
         except BridgeError as error:
             raise BridgeError(f"Action #{index}: {error}") from error
         if action.get("kind") == "wait":
-            total_wait_ms += action["ms"]
+            total_wait_ms += int(action["ms"])
             if total_wait_ms > WAIT_TOTAL_MAX_MS:
                 raise BridgeError(
                     f"Total wait duration ({total_wait_ms} ms) exceeds the {WAIT_TOTAL_MAX_MS} ms limit per call."
@@ -385,22 +394,29 @@ def compile_actions(actions):
 
 
 def lock_path():
-    filename = f"{NAME}-{os.getuid()}.lock"
-    if sys.platform == "darwin":
-        caches = Path.home() / "Library" / "Caches"
-        if caches.is_dir() and not caches.is_symlink() and os.access(caches, os.W_OK | os.X_OK):
-            return caches / filename
-    tmp = Path("/tmp")
-    if tmp.is_dir() and os.access(tmp, os.W_OK | os.X_OK):
-        return tmp / filename
-    return Path(tempfile.gettempdir()) / filename
+    # HOME and TMPDIR can differ across clients sharing one macOS desktop.
+    # If this lock is inaccessible, refuse the call instead of splitting it.
+    return Path("/tmp") / f"{NAME}-{os.getuid()}.lock"
 
 
 @contextmanager
 def desktop_lock(path=None):
+    primary = Path(path) if path is not None else lock_path()
+    with ExitStack() as locks:
+        locks.enter_context(_lock_file(primary))
+        if path is None:
+            # Version 0.1 used the client's temporary directory. Hold both locks
+            # through teardown, including when a client still uses the old bridge.
+            legacy = Path(tempfile.gettempdir()) / primary.name
+            if legacy.parent.resolve() != primary.parent.resolve():
+                locks.enter_context(_lock_file(legacy))
+        yield
+
+
+@contextmanager
+def _lock_file(target):
     import fcntl
 
-    target = Path(path) if path is not None else lock_path()
     try:
         fd = os.open(target, os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_RDWR, 0o600)
     except OSError as error:
@@ -429,42 +445,6 @@ class NativeRuntime:
         self.used = False
         self.closing = False
         self.in_flight_js_id = None
-        self.stderr_tail = bytearray()
-        self._stderr_task = None
-
-    def start_stderr_drain(self):
-        if self.process is not None and getattr(self.process, "stderr", None) is not None and self._stderr_task is None:
-            self._stderr_task = asyncio.create_task(self._drain_stderr())
-
-    async def _drain_stderr(self):
-        stream = self.process.stderr
-        if stream is None:
-            return
-        try:
-            while chunk := await stream.read(1024):
-                self.stderr_tail.extend(chunk)
-                if len(self.stderr_tail) > STDERR_LIMIT:
-                    del self.stderr_tail[:-STDERR_LIMIT]
-        except (asyncio.CancelledError, OSError):
-            pass
-
-    async def finish_stderr_drain(self):
-        task = self._stderr_task
-        if task is None:
-            return
-        try:
-            await asyncio.wait_for(task, timeout=0.5)
-        except TimeoutError:
-            task.cancel()
-            try:
-                await task
-            except asyncio.CancelledError:
-                pass
-
-    def stderr_summary(self, max_chars=400):
-        if not self.stderr_tail:
-            return ""
-        return sanitize_log(self.stderr_tail.decode("utf-8", errors="replace"), max_chars)
 
     async def write(self, message):
         self.process.stdin.write(encode({"jsonrpc": "2.0", **message}))
@@ -517,10 +497,7 @@ class NativeRuntime:
         if match is None:
             return "unrecognized consent prompt format"
         if match[1].casefold() != self.app.casefold():
-            return (
-                f"prompt app {sanitize_log(match[1], 80)!r} does not match "
-                f"allowlisted app {sanitize_log(self.app, 80)!r}"
-            )
+            return "prompt app does not match the allowlisted app"
         return None
 
     def is_app_consent(self, params):
@@ -545,7 +522,7 @@ class NativeRuntime:
             await self.write({"id": message["id"], "error": {"code": -32601, "message": "Unsupported request."}})
 
     async def invoke(self, name, arguments):
-        return await self.request(
+        result = await self.request(
             "tools/call",
             {
                 "name": name,
@@ -554,13 +531,35 @@ class NativeRuntime:
             },
             track_js=(name == "js"),
         )
+        items = result.get("content")
+        if (type(result.get("isError", False)) is not bool
+                or not isinstance(items, list)
+                or not all(self.valid_content(item) for item in items)):
+            raise BridgeError(f"Invalid {name} result. Inspect the app before retrying.")
+        return result
+
+    @staticmethod
+    def valid_content(item):
+        if not isinstance(item, dict):
+            return False
+        if item.get("type") == "text":
+            return isinstance(item.get("text"), str)
+        if item.get("type") == "image":
+            return all(isinstance(item.get(key), str) and item[key] for key in ("data", "mimeType"))
+        return False
 
     async def run(self, code):
-        await self.request("initialize", {
+        hello = await self.request("initialize", {
             "protocolVersion": PROTOCOL,
             "capabilities": {"elicitation": {"form": {}}},
             "clientInfo": {"name": NAME, "version": VERSION},
         })
+        capabilities = hello.get("capabilities")
+        if (not isinstance(hello.get("protocolVersion"), str)
+                or hello["protocolVersion"] not in PROTOCOLS
+                or not isinstance(capabilities, dict)
+                or not isinstance(capabilities.get("tools"), dict)):
+            raise BridgeError("Invalid Computer Use initialization response.")
         await self.write({"method": "notifications/initialized"})
         self.used = True
         bound = await self.invoke("js", {
@@ -575,9 +574,13 @@ class NativeRuntime:
             "title": "Operate allowed Mac app",
             "timeout_ms": 30000,
         })
+        # Even a click-only batch writes a completion message. Binding and
+        # turn_ended, in contrast, can legitimately return an empty content list.
+        if not result.get("isError") and not result["content"]:
+            raise BridgeError("Missing action result. Inspect the app before retrying.")
         return result
 
-    async def close(self, event, *, failed=False):
+    async def close(self, event):
         self.closing = True
         cleaned = not self.used
         try:
@@ -602,11 +605,8 @@ class NativeRuntime:
             print("Computer Use cleanup RPC failed; closing the runtime process.", file=sys.stderr)
         finally:
             stopped = await self.stop_process_group()
-            await self.finish_stderr_drain()
-            if not (cleaned and stopped) or failed or self.process.returncode not in (None, 0):
-                summary = self.stderr_summary()
-                if summary:
-                    print(f"Computer Use runtime stderr: {summary}", file=sys.stderr)
+            if self.process.returncode not in (None, 0):
+                print(f"Computer Use runtime exited with code {self.process.returncode}.", file=sys.stderr)
         return cleaned and stopped
 
     async def stop_process_group(self):
@@ -663,10 +663,10 @@ async def operate(arguments, launch=native_launch, lock=desktop_lock):
         process = await asyncio.create_subprocess_exec(
             *command, env=env, start_new_session=True, limit=FRAME_LIMIT,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+            # Native diagnostics can contain arbitrary UI text and user input.
+            stderr=asyncio.subprocess.DEVNULL,
         )
         runtime = NativeRuntime(process, allowed[app_key])
-        runtime.start_stderr_drain()
         event = "Interrupt"
         result = None
         failure = None
@@ -679,7 +679,7 @@ async def operate(arguments, launch=native_launch, lock=desktop_lock):
             failure = exc
             raise
         finally:
-            cleanup = asyncio.create_task(runtime.close(event, failed=failure is not None))
+            cleanup = asyncio.create_task(runtime.close(event))
             try:
                 cleaned = await asyncio.shield(cleanup)
             except asyncio.CancelledError:
@@ -722,7 +722,7 @@ async def complete(request_id, arguments):
         result = tool_error("The Computer Use runtime could not complete the request.")
     except Exception as error:
         print(
-            f"Unexpected Computer Use bridge error ({type(error).__name__}): {sanitize_log(str(error))}",
+            f"Unexpected Computer Use bridge error ({type(error).__name__}).",
             file=sys.stderr,
         )
         result = tool_error("The Computer Use bridge hit an unexpected internal error. Inspect the app before retrying.")

@@ -3,7 +3,7 @@ name: computer-use-on-demand
 description: Configure or verify the on-demand macOS Computer Use MCP bridge for ZCode or Antigravity CLI. Use when asked to connect the bridge, test its lifecycle, or diagnose desktop activity that persists after a call.
 metadata:
   version: "0.2"
-  updated: "2026-12-25"
+  updated: "2026-12-26"
   maintainer: "BlueSkyXN"
   updated_by: "BlueSkyXN"
 ---
@@ -16,7 +16,7 @@ Operational playbook for the `computer-use-on-demand` macOS stdio MCP bridge (`b
 
 1. **Check macOS prerequisites**: ChatGPT desktop app installed in `/Applications` or `~/Applications` with Computer Use enabled, `Codex Computer Use.app` present, and Accessibility + Screen Recording permissions granted.
 2. **Resolve an explicit Python 3.11+ path**: Run `which python3 && python3 --version`. GUI apps such as ZCode often inherit macOS `/usr/bin/python3` (3.9.6), which exits `1`. Always configure an absolute Python 3.11+ path (for example `/opt/homebrew/bin/python3` or `/usr/local/bin/python3`).
-3. **Locate `bridge.py`**: Check the repo checkout (`<repo>/plugins/computer-use-on-demand/bridge.py`), unzipped release, or Codex cache (`~/.codex/plugins/cache/codex-is-all-you-need/computer-use-on-demand/{version}/bridge.py`).
+3. **Locate `bridge.py`**: Check the repo checkout (`<repo>/plugins/computer-use-on-demand/bridge.py`), unzipped plugin ZIP (`<release>/computer-use-on-demand/bridge.py`), or Codex cache (`~/.codex/plugins/cache/codex-is-all-you-need/computer-use-on-demand/{version}/bridge.py`).
 4. **Run read-only discovery before registering**:
    ```bash
    <python3.11+> <path-to-bridge.py> --check
@@ -45,9 +45,6 @@ Run checks in order and record each check as run or skipped:
    ps -o pid,ppid,pgid,command -p <pids>
    ```
    An idle `bridge.py` process is expected while an MCP client keeps stdio open, and ChatGPT.app/Codex may independently run its own `node_repl` and `Codex Computer Use.app` processes. A leak from this bridge specifically shows lingering `native.mjs` or bridge-owned child `node_repl` processes; check `PPID`/`PGID` via `ps` before terminating anything.
-2. **Inspect the cross-client lock** when calls fail with `Another Computer Use call is active.`:
-   ```bash
-   lsof ~/Library/Caches/computer-use-on-demand-$(id -u).lock 2>/dev/null || lsof /tmp/computer-use-on-demand-$(id -u).lock
-   ```
-3. **Read client MCP stderr**: Look for Python `< 3.11` startup errors, `elicitation/create` decline reasons (prompt app-name mismatch, non-form/URL request, late consent during close), cleanup RPC failures, or the bounded 4 KiB sanitized runtime stderr tail.
-4. **Safe recovery**: Inspect the desktop indicator and target app before retrying after a timeout or cleanup-unconfirmed warning because earlier actions may already have taken effect. Terminate only confirmed bridge-owned leftover `native.mjs` or child `node_repl` processes with user awareness. After ChatGPT desktop app updates, re-run `--check` and the `Calculator` test.
+2. **Inspect both locks** when calls fail with `Another Computer Use call is active.` Use the [README troubleshooting commands](../../README.md#排障--troubleshooting) in the client's environment. All current clients share a per-user lock in `/tmp`. The bridge also holds the 0.1.0 lock in Python's temporary directory. If an old client uses a different temporary directory, stop its calls before switching clients and restart it on the new version.
+3. **Read client MCP stderr** for Python version errors, consent decline reasons, cleanup failures, exception types, and exit codes. The bridge discards raw runtime stderr because it can include user input.
+4. **Safe recovery**: Inspect the desktop indicator and target app before retrying after an invalid result, timeout, or cleanup warning because earlier actions may already have taken effect. Terminate only confirmed bridge-owned leftover `native.mjs` or child `node_repl` processes with user awareness. After ChatGPT desktop app updates, re-run `--check` and the `Calculator` test.

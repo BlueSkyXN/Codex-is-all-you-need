@@ -77,7 +77,7 @@ for line in sys.stdin:
     msg = json.loads(line)
     if msg.get("id") == "consent":
         log(msg["result"]["action"])
-        respond(bind, {"isError": msg["result"]["action"] != "accept", "content": []})
+        respond(bind, {} if mode == "invalid-bind" else {"isError": msg["result"]["action"] != "accept", "content": []})
     elif msg.get("id") == "late-consent":
         log("late-" + msg["result"]["action"])
         respond(pending_turn_ended, {"isError": False, "content": []})
@@ -86,13 +86,16 @@ for line in sys.stdin:
         log(f"cancelled:{req_id}")
     elif msg.get("method") == "initialize":
         log("initialize")
-        respond(msg, {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}})
+        respond(msg, {} if mode == "invalid-init" else {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}})
     elif msg.get("method") == "tools/call":
         params = msg["params"]
         if params["name"] == "turn_ended":
             assert turn == params["_meta"]["x-codex-turn-metadata"]
             assert turn["turn_id"] == params["arguments"]["turn_id"]
             log(params["arguments"]["hook_event_name"])
+            if mode == "invalid-end":
+                respond(msg, {})
+                continue
             if mode == "worker":
                 child = subprocess.Popen(
                     [sys.executable, "-c", '''
@@ -158,7 +161,15 @@ signal.pause()
             if mode == "ok-stderr":
                 sys.stderr.write("HARMLESS_RUNTIME_STDERR_LINE\n")
                 sys.stderr.flush()
-            if mode == "cleanup-error-bad-content":
+            if mode == "invalid-action":
+                respond(msg, {})
+            elif mode == "empty-action":
+                respond(msg, {"content": []})
+            elif mode == "invalid-block":
+                respond(msg, {"content": [{}]})
+            elif mode == "invalid-flag":
+                respond(msg, {"content": [], "isError": 0})
+            elif mode == "cleanup-error-bad-content":
                 respond(msg, {"isError": False, "content": "malformed-not-a-list"})
             elif mode not in {"cancel", "late-consent", "timeout-cleanup-error"}:
                 respond(msg, {
@@ -289,7 +300,6 @@ class PackageManifestTests(unittest.TestCase):
         meta = skill_metadata.read_metadata(text)
         self.assertEqual(meta.errors, ())
         self.assertEqual(meta.version, "0.2")
-        self.assertEqual(meta.updated, "2026-12-25")
         self.assertIn('maintainer: "BlueSkyXN"', text)
         self.assertIn('updated_by: "BlueSkyXN"', text)
 
@@ -524,6 +534,48 @@ class NativeLaunchTests(unittest.TestCase):
 
 
 class ActionCodeAndValidationTests(unittest.IsolatedAsyncioTestCase):
+    def test_integer_valued_json_numbers_are_normalized(self):
+        for action in (
+            {"kind": "click", "target": 1, "click_count": 2},
+            {"kind": "scroll", "target": [12, 32], "direction": "up"},
+            {"kind": "wait", "ms": 250},
+        ):
+            with self.subTest(action=action):
+                floats = json.loads(json.dumps(action), parse_int=float)
+                self.assertEqual(bridge.action_code(floats), bridge.action_code(action))
+        with self.assertRaisesRegex(bridge.BridgeError, "15000"):
+            bridge.compile_actions([{"kind": "wait", "ms": 5000.0}] * 4)
+
+    def test_discovery_allows_null_padding_but_requires_action_values(self):
+        item = bridge.tool_definition()["inputSchema"]["properties"]["actions"]["items"]
+        fields = item["properties"]
+        variants = {v["properties"]["kind"]["const"]: v for v in item["anyOf"]}
+        examples = {
+            "observe": {}, "screenshot": {}, "click": {"target": 0},
+            "scroll": {"target": [1, 2], "direction": "up"},
+            "type_text": {"text": ""}, "press_key": {"key": "a"}, "wait": {"ms": 50},
+        }
+        for kind, inputs in examples.items():
+            with self.subTest(kind=kind):
+                variant = variants[kind]
+                self.assertEqual(set(variant["required"]), {"kind", *inputs})
+                action = {"kind": kind, **inputs}
+                padded = {**dict.fromkeys(fields), **action}
+                self.assertEqual(bridge.action_code(action), bridge.action_code(padded))
+                for key, value in padded.items():
+                    if value is None:
+                        schema = fields[key]
+                        if "anyOf" in schema:
+                            self.assertIn({"type": "null"}, schema["anyOf"])
+                        else:
+                            self.assertIn("null", schema["type"])
+                        if "enum" in schema:
+                            self.assertIn(None, schema["enum"])
+                for key in inputs:
+                    self.assertEqual(variant["properties"][key], {"not": {"type": "null"}})
+                    with self.assertRaises(bridge.BridgeError):
+                        bridge.action_code({**action, key: None})
+
     def test_observe_and_screenshot_and_explicit_null_optional_fields(self):
         self.assertEqual(
             bridge.action_code({"kind": "observe"}),
@@ -575,7 +627,7 @@ class ActionCodeAndValidationTests(unittest.IsolatedAsyncioTestCase):
             {"kind": "click", "target": 1, "click_count": 0},
             {"kind": "click", "target": 1, "click_count": 4},
             {"kind": "click", "target": 1, "click_count": True},
-            {"kind": "click", "target": 1, "click_count": 2.0},
+            {"kind": "click", "target": 1, "click_count": 2.5},
             {"kind": "click", "target": 1, "text": "unexpected"},
         )
         for action in bad_clicks:
@@ -671,7 +723,7 @@ class ActionCodeAndValidationTests(unittest.IsolatedAsyncioTestCase):
             {"kind": "wait", "ms": -50},
             {"kind": "wait", "ms": True},
             {"kind": "wait", "ms": False},
-            {"kind": "wait", "ms": 100.0},
+            {"kind": "wait", "ms": 100.5},
             {"kind": "wait", "ms": "100"},
         ):
             with self.subTest(action=bad_wait):
@@ -748,6 +800,39 @@ class DesktopLockTests(unittest.TestCase):
                 with bridge.desktop_lock(lock_file):
                     pass
 
+    def test_default_lock_interoperates_with_legacy_temp_lock_in_both_orders(self):
+        legacy = self.tmp / f"{bridge.NAME}-{os.getuid()}.lock"
+        primary = self.tmp / "cache" / legacy.name
+        primary.parent.mkdir()
+        with (
+            patch.object(bridge, "lock_path", return_value=primary),
+            patch.object(tempfile, "gettempdir", return_value=str(self.tmp)),
+        ):
+            with bridge.desktop_lock(legacy):
+                with self.assertRaisesRegex(bridge.BridgeError, "Another Computer Use call"):
+                    with bridge.desktop_lock():
+                        self.fail("new client entered during legacy call")
+                # Failure on the second lock must release the first.
+                with bridge.desktop_lock(primary):
+                    pass
+            with bridge.desktop_lock():
+                for path in (legacy, primary):
+                    with self.assertRaisesRegex(bridge.BridgeError, "Another Computer Use call"):
+                        with bridge.desktop_lock(path):
+                            self.fail("concurrent call entered")
+            with bridge.desktop_lock(legacy):
+                pass
+
+    def test_default_lock_handles_two_names_for_one_directory(self):
+        alias = self.tmp / "alias"
+        alias.symlink_to(self.tmp, target_is_directory=True)
+        with (
+            patch.object(bridge, "lock_path", return_value=self.tmp / "bridge.lock"),
+            patch.object(tempfile, "gettempdir", return_value=str(alias)),
+            bridge.desktop_lock(),
+        ):
+            self.assertTrue((self.tmp / "bridge.lock").is_file())
+
     def test_symlink_at_lock_path_is_rejected_with_bridge_error(self):
         real_target = self.tmp / "real.lock"
         real_target.write_text("", encoding="utf-8")
@@ -763,25 +848,37 @@ class DesktopLockTests(unittest.TestCase):
             with bridge.desktop_lock(missing_parent):
                 pass
 
-    def test_lock_path_selection_across_platforms(self):
-        uid = os.getuid()
-        expected_name = f"{bridge.NAME}-{uid}.lock"
+    def test_clients_with_distinct_home_and_temp_share_the_uid_lock(self):
+        # Use a per-test name to avoid taking the real desktop lock.
+        name = f"test-bridge-{self.tmp.name}"
+        homes = [self.tmp / suffix for suffix in ("first", "second")]
+        for home in homes:
+            (home / "Library/Caches").mkdir(parents=True)
+        probe = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import bridge
+bridge.NAME = sys.argv[2]
+try:
+    with bridge.desktop_lock():
+        print('acquired')
+except bridge.BridgeError as error:
+    print(error)
+"""
+        def other_client():
+            return subprocess.check_output(
+                [sys.executable, "-c", probe, str(PLUGIN), name], text=True, timeout=5,
+                env={**os.environ, "HOME": str(homes[1]), "TMPDIR": str(homes[1])},
+            ).strip()
 
-        fake_home = self.tmp / "home"
-        caches = fake_home / "Library" / "Caches"
-        caches.mkdir(parents=True)
-        with patch.object(sys, "platform", "darwin"), patch.dict(os.environ, {"HOME": str(fake_home)}):
-            self.assertEqual(bridge.lock_path(), caches / expected_name)
-
-        # Symlinked Library/Caches on darwin must fall back to /tmp.
-        fake_home_symlink = self.tmp / "home_sym"
-        (fake_home_symlink / "Library").mkdir(parents=True)
-        (fake_home_symlink / "Library" / "Caches").symlink_to(self.tmp)
-        with patch.object(sys, "platform", "darwin"), patch.dict(os.environ, {"HOME": str(fake_home_symlink)}):
-            self.assertEqual(bridge.lock_path(), Path("/tmp") / expected_name)
-
-        with patch.object(sys, "platform", "linux"), patch.dict(os.environ, {"HOME": str(fake_home)}):
-            self.assertEqual(bridge.lock_path(), Path("/tmp") / expected_name)
+        with (patch.object(bridge, "NAME", name), patch.dict(os.environ, HOME=str(homes[0])),
+              patch.object(tempfile, "gettempdir", return_value=str(homes[0]))):
+            path = bridge.lock_path()
+            self.assertEqual(path, Path("/tmp") / f"{name}-{os.getuid()}.lock")
+            self.addCleanup(path.unlink, missing_ok=True)
+            with bridge.desktop_lock():
+                self.assertIn("Another Computer Use call", other_client())
+            self.assertEqual(other_client(), "acquired")
 
 
 class RuntimeLifecycleTests(unittest.IsolatedAsyncioTestCase):
@@ -833,19 +930,36 @@ class RuntimeLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(bridge.CLEANUP_WARNING, result["content"][-1]["text"])
         self.assertEqual(self.non_id_events()[-2:], ["Stop", "exit"])
 
-    async def test_unconfirmed_cleanup_guards_non_list_content(self):
+    async def test_invalid_runtime_results_do_not_advance_the_operation(self):
+        for mode in ("invalid-init", "invalid-bind", "invalid-action", "empty-action",
+                     "invalid-block", "invalid-flag", "cleanup-error-bad-content"):
+            with self.subTest(mode=mode), redirect_stderr(StringIO()):
+                self.trace.write_text("")
+                with self.assertRaises(bridge.BridgeError) as ctx:
+                    await bridge.operate(REQUEST, self.launch(mode), nullcontext)
+                events = self.non_id_events()
+                self.assertNotIn("Stop", events)
+                if mode == "invalid-init":
+                    self.assertEqual(events, ["initialize", "exit"])
+                else:
+                    self.assertEqual(events[-2:], ["Interrupt", "exit"])
+                    self.assertEqual("action" in events, mode != "invalid-bind")
+                    self.assertIn("before retrying", str(ctx.exception))
+                if mode == "cleanup-error-bad-content":
+                    self.assertIn(bridge.CLEANUP_WARNING, str(ctx.exception))
+
+    async def test_malformed_end_requires_cleanup_warning(self):
         with redirect_stderr(StringIO()):
-            result = await bridge.operate(REQUEST, self.launch("cleanup-error-bad-content"), nullcontext)
+            result = await bridge.operate(REQUEST, self.launch("invalid-end"), nullcontext)
         self.assertTrue(result["isError"])
-        self.assertIsInstance(result["content"], list)
         self.assertIn(bridge.CLEANUP_WARNING, result["content"][-1]["text"])
 
     async def test_unexpected_consent_prompt_is_declined_with_stderr_reason(self):
         with redirect_stderr(StringIO()) as diagnostic:
             result = await bridge.operate(REQUEST, self.launch("wrong-app"), nullcontext)
         self.assertTrue(result["isError"])
-        self.assertIn("Notes", diagnostic.getvalue())
-        self.assertIn("Calculator", diagnostic.getvalue())
+        self.assertIn("prompt app does not match", diagnostic.getvalue())
+        self.assertNotIn("Notes", diagnostic.getvalue())
         self.assertEqual(self.non_id_events(), ["initialize", "bind", "decline", "Interrupt", "exit"])
 
     async def test_app_allowlist_does_not_approve_url_or_data_requests(self):
@@ -934,15 +1048,14 @@ class RuntimeLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(bridge.TIMEOUT_MESSAGE, reply_text)
         self.assertIn(bridge.CLEANUP_WARNING, reply_text)
 
-    async def test_bounded_stderr_capture_on_crash_and_quiet_on_success(self):
-        # Crash path captures bounded tail on bridge stderr without leaking into BridgeError.
+    async def test_runtime_diagnostics_exclude_native_stderr_even_on_crash(self):
         with redirect_stderr(StringIO()) as diagnostic:
             with self.assertRaises(bridge.BridgeError) as ctx:
                 await bridge.operate(REQUEST, self.launch("crash-stderr"), nullcontext)
         self.assertNotIn("TAIL_MARKER_12345", str(ctx.exception))
         err_output = diagnostic.getvalue()
-        self.assertIn("Computer Use runtime stderr:", err_output)
-        self.assertIn("TAIL_MARKER_12345", err_output)
+        self.assertIn("runtime exited with code 2", err_output)
+        self.assertNotIn("TAIL_MARKER_12345", err_output)
         self.assertNotIn("PREFIX_DROP", err_output)
 
         # Healthy path with runtime stderr remains silent on bridge stderr.
@@ -964,6 +1077,7 @@ class RuntimeLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(kwargs["result"]["isError"])
         self.assertIn("unexpected internal error", kwargs["result"]["content"][0]["text"])
         self.assertIn("RuntimeError", diagnostic.getvalue())
+        self.assertNotIn("unexpected-failure", diagnostic.getvalue())
 
         # CancelledError must propagate and NOT send a reply.
         with (

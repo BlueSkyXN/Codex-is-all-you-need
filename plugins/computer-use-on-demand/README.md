@@ -26,7 +26,7 @@ MCP 通过 stdio 暴露 `computer_use` 工具，并在 `tools/list` 描述中动
 根据安装方式找到 `bridge.py` 的绝对路径：
 
 - 仓库检出：`<repo>/plugins/computer-use-on-demand/bridge.py`
-- Release 解压目录：`<release>/plugins/computer-use-on-demand/bridge.py`
+- 插件 ZIP 解压目录：`<release>/computer-use-on-demand/bridge.py`。如果下载了整个仓库的源码包，使用上面的仓库路径。
 - Codex 插件缓存：`~/.codex/plugins/cache/codex-is-all-you-need/computer-use-on-demand/{version}/bridge.py`
 
 注册客户端前，先用 Python 3.11+ 绝对路径运行只读发现检查（不会启动桌面运行时）：
@@ -53,7 +53,7 @@ MCP 通过 stdio 暴露 `computer_use` 工具，并在 `tools/list` 描述中动
       "command": "/opt/homebrew/bin/python3",
       "args": ["/path/to/computer-use-on-demand/bridge.py"],
       "env": {
-        "COMPUTER_USE_ALLOWED_APPS": "Calculator,Notes"
+        "COMPUTER_USE_ALLOWED_APPS": "Calculator"
       }
     }
   }
@@ -66,7 +66,7 @@ MCP 通过 stdio 暴露 `computer_use` 工具，并在 `tools/list` 描述中动
 
 ~~~bash
 agy mcp add \
-  --env "COMPUTER_USE_ALLOWED_APPS=Calculator,Notes" \
+  --env "COMPUTER_USE_ALLOWED_APPS=Calculator" \
   computer-use-on-demand /opt/homebrew/bin/python3 /path/to/computer-use-on-demand/bridge.py
 ~~~
 
@@ -79,7 +79,7 @@ agy mcp add \
       "command": "/opt/homebrew/bin/python3",
       "args": ["/path/to/computer-use-on-demand/bridge.py"],
       "env": {
-        "COMPUTER_USE_ALLOWED_APPS": "Calculator,Notes"
+        "COMPUTER_USE_ALLOWED_APPS": "Calculator"
       }
     }
   }
@@ -102,7 +102,7 @@ agy mcp add \
 }
 ~~~
 
-每次调用支持 1–12 个动作，未使用的已知可选字段传 `null` 会被自动忽略：
+每次调用支持 1–12 个动作。按动作填写下表中的必填字段，必填值不能为 `null`。其余已知字段可省略或传 `null`，其他动作专属的字段不能填入非空值。
 
 | `kind` | 必填字段 | 可选字段与说明 |
 |---|---|---|
@@ -114,7 +114,7 @@ agy mcp add \
 | `press_key` | `key` | 1–100 字符，采用 xdotool 风格语法：如 `"a"`、`"Return"`、`"Tab"`、`"Escape"`、`"Up"`、`"super+c"`（macOS Command 键写作 `"super"`）、`"KP_0"`（小键盘 0） |
 | `wait` | `ms` | 等待 `50`–`5000` 毫秒（整数）；单次调用所有 `wait` 累计上限 `15000` 毫秒 |
 
-界面变化后应重新 `observe` 或 `screenshot` 再选目标。调用超时或提示无法确认清理时，先检查共享指示器与应用内的实际状态再决定是否重试，此前的点击或输入可能已经生效。
+界面变化后应重新 `observe` 或 `screenshot` 再选目标。初始化或绑定响应格式异常时，桥接器停止后续动作。动作结果无效、调用超时或清理未确认时，先检查共享指示器和应用内的实际状态，再决定是否重试。此前的点击或输入可能已经生效。
 
 ## 验收
 
@@ -132,11 +132,12 @@ ps -o pid,ppid,pgid,command -p <pids>
 ~~~
 
   客户端保持 MCP 连接期间看到常驻的 `bridge.py` 属于正常现象；ChatGPT.app / Codex 本身也可能独立运行自己的 `node_repl` 与 `Codex Computer Use.app` 进程。由本桥接造成的运行时泄漏，特征是调用结束或取消后仍有 `native.mjs` 或挂在 `bridge.py` / `native.mjs` 进程树下的子 `node_repl` 存活。终止任何进程前，先用 `ps -o pid,ppid,pgid,command -p <pids>` 核对父进程（`PPID`）与进程组（`PGID`），避免误杀 ChatGPT.app / Codex 自身进程。
-- **跨客户端互斥锁**：macOS 默认锁文件位于 `~/Library/Caches/computer-use-on-demand-{uid}.lock`（不可写时回退至 `/tmp/computer-use-on-demand-{uid}.lock`）。若持续报 `Another Computer Use call is active.`，用以下命令查看持锁进程：
+- **跨客户端互斥锁**：同一系统用户的客户端共用 `/tmp/computer-use-on-demand-{uid}.lock`，无法获取时本次操作停止。桥接器同时持有当前 Python 临时目录中的 0.1.0 锁，直到进程清理结束。旧客户端使用不同临时目录时，先停止旧连接，统一升级并重启各客户端。若持续报 `Another Computer Use call is active.`，在客户端相同的环境中查看持锁进程：
 
 ~~~bash
-lsof ~/Library/Caches/computer-use-on-demand-$(id -u).lock 2>/dev/null || lsof /tmp/computer-use-on-demand-$(id -u).lock
+lock="computer-use-on-demand-$(id -u).lock"
+lsof "/tmp/$lock" "$(python3 -c 'import tempfile; print(tempfile.gettempdir())')/$lock" 2>/dev/null
 ~~~
 
-- **查看 stderr 诊断日志**：桥接器会将关键诊断写入客户端 MCP 的 stderr，包括 Python `< 3.11` 解释器提示、`elicitation/create` 拒绝原因（如弹窗应用名与 `COMPUTER_USE_ALLOWED_APPS` 不一致、URL/非空表单请求、关闭期迟到弹窗）、清理 RPC 失败记录，以及运行时异常退出时的最近 4 KiB 脱敏 stderr 摘要。
+- **查看 stderr 诊断日志**：客户端 MCP 日志会显示解释器版本问题、授权请求被拒绝的原因、清理失败、异常类型或进程退出码。原生运行时的 stderr 可能含有界面文字或输入内容，桥接器直接丢弃这部分输出。
 - **ChatGPT 桌面版更新后**：底层运行时随 ChatGPT.app 更新；更新后重新运行 `--check`（核验 `.mcp.json`、`node_repl`、`node` 与 `SKY_CUA_SERVICE_PATH`）并复测 `Calculator`。

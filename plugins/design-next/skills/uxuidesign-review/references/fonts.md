@@ -94,16 +94,24 @@ O0-001   IL1-102   DEV-01   2026-12-25 09:08:36
 - `document.fonts.check()` 对随便编的字体名也返回 `true`，`document.fonts.ready` 在加载失败后照样完成，都不能当作字体可用的证据。
 - 只在自己电脑上看过，说明不了别的系统。没有 Windows 时，写明微软雅黑的效果没看过。
 
-再把字体文件断掉看一次，标题会不会多折一行、按钮有没有被推走、图标有没有变成方块：
+在独立测试页阻止字体加载，查看标题是否多折一行、按钮是否移位、图标是否变成方块。仅移除本次添加的拦截器，保留已有测试规则。
 
 ```js
 async (page) => {
-  await page.route(/\.woff2?(\?|$)/, (route) => route.abort());
-  await page.reload();
+  const pattern = /\.woff2?(\?|$)/;
+  const blockFont = (route) => route.abort();
+  await page.route(pattern, blockFont);
+  try {
+    await page.reload();
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    return await page.screenshot();
+  } finally {
+    await page.unroute(pattern, blockFont);
+  }
 }
 ```
 
-看完用 `page.unroute(/\.woff2?(\?|$)/)` 恢复。
+检查返回的截图。继续正常测试前重新加载测试页，让字体重新请求。
 
 ---
 来源：Matthew Blode `typography-audit`（字体加载、字重、搭配、界面字体的正反例）；Wondel.ai `web-typography`（按实际字号和真实内容评估、易混字符、加载和体积、搭配）；Dembrandt `modular-scale-typography`。易混字形、中文字体体积、`check()` 的行为为本插件实测；微软雅黑的字重见 [Microsoft Typography](https://learn.microsoft.com/en-us/typography/font-list/microsoft-yahei)。许可证见 [THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md)。

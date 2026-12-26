@@ -1,16 +1,20 @@
 # 测量、标注和前后对比
 
-用 [../scripts/measure.js](../scripts/measure.js) 把“感觉挤”变成数值。它只读页面，跑一次约 5 到 8 秒；会先从头滚到尾，再回到顶部。
+用 [measure.js](../scripts/measure.js) 读取页面。默认只测当前视口，不滚动、不移动焦点、不改变视口或系统偏好模拟。
 
 ## 1. 怎么运行
 
 | 手上的工具 | 做法 |
 |---|---|
-| 能运行 Playwright 代码 | 按文件路径执行，例如 Playwright MCP 的 `browser_run_code_unsafe` 加参数 `filename`。一次测完四个宽度，外加手机断行、实际字体、键盘、深色和减少动态效果 |
+| 能运行 Playwright 代码 | 按文件路径执行脚本，或在加载函数后调用 `measure(page)`，直接读取当前视口的结果 |
 | 报“不允许访问该路径” | 工具只读项目目录。把脚本复制到项目里不进版本库的位置（Playwright MCP 用 `.playwright-mcp/`）再执行，用完删除 |
-| 只能在页面里执行脚本，页面在本机 | 不要把全文贴进去。在脚本所在目录起一个本地服务，用下面几行加载，每换一个宽度调用一次 |
+| 只能在页面里执行脚本，页面在本机 | 在脚本所在目录起一个本地服务，用下面几行加载并测量当前视口 |
 | 只能在页面里执行脚本，页面在外网 | 浏览器会拦截外网页面读本机文件，这时才贴全文 |
 | 没有浏览器 | 跳过，并在报告里写明 |
+
+**交互检查**：另开可丢弃的测试页，使用测试数据并确认写入已隔离或已拦截。把 `measure.js` 的函数定义放进 Playwright 的 `async (page) => { … }` 中，末尾加 `return measure(page, { interactive: true });`。它会改变宽度、滚动、按 Tab、切换深色和减少动态效果。失焦可能触发自动保存，恢复视口和焦点无法撤销写入。仅新开一个真实业务页面仍有这个风险。没有隔离条件时只做默认测量。
+
+**页面内测量**：在本机测试页需要加载脚本时，执行以下命令。
 
 ```bash
 python3 -m http.server 8123 --bind 127.0.0.1    # 在脚本所在目录执行，用完关掉
@@ -30,13 +34,13 @@ return measure();
 
 ## 2. 怎么读
 
-没有出现的项表示没有发现。脚本给的是线索，写进报告前回到页面确认。
+默认结果直接包含 `page`、`density` 等字段。交互结果按 `width1440`、`width1024`、`width390`、`width320` 分组，另有 `phoneBreaks`、`renderedFonts`、`keyboard`、`dark`、`reducedMotion` 等专项结果。报告中分清未测的项目和检查过但未发现问题的项目，写入结论前回到页面确认。
 
 | 字段 | 看什么 |
 |---|---|
 | `overflow` | `x` 大于 0 就是页面能横着滚。`offenders` 是撑破的元素 |
 | `width320` | 相当于放大到 400%。这里溢出，视力不好的用户就看不全 |
-| `width390.missingText` | 桌面上看得到、手机上看不到的文字，导航除外。逐项确认是有意收起来的 |
+| `width390.missingText` | 按区域、表格行和控件角色比较文字及出现次数，含单个数字，导航除外。布局重排或数据变化可能造成误报，回到手机画面逐项核对 |
 | `clippedText` | `withoutTitleOrLabel` 是截断后没有任何办法看到全文的数量 |
 | `spilledText` | 文字比自己的格子宽，压到旁边的内容上。换一种语言时最常见 |
 | `coveredText` | 文字被别的元素盖住，`under` 是盖住它的那个 |
@@ -52,7 +56,7 @@ return measure();
 | `contrast` | `need` 是要求的比值。渐变按最不利的颜色算，确认文字实际落在哪一段 |
 | `controls` | 高度和底色的种类；`unnamed` 没有可访问名称；`cutOff` 只露出一部分；`under24px` 太小；`summaryWithoutArrow` 折叠标题没有箭头；`faintPlaceholder` 占位符太浅；`faintFieldEdge` 输入框边界看不清 |
 | `page` | `title` 和 `lang` 有没有写。每一页的标题应当不同 |
-| `keyboard` | `noVisibleFocus` 走到时看不出来；`covered` 被固定栏盖住；`order` 是前十二个停留点 |
+| `keyboard` | `noVisibleFocus` 走到时看不出来；`covered` 被固定栏盖住；`order` 是从当前模态框或页面开头起的前十二个停留点 |
 | `dark` | 页面跟随系统切换深色时才有。用按钮切换的，切到深色后再测一次 |
 | `reducedMotion` | 用户要求减少动态效果后仍在移动的动画 |
 | `type`、`shape`、`spacing` | 字号、字重、圆角、阴影、间距各有几种，常用的是哪几种 |

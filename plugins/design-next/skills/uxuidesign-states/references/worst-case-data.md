@@ -98,19 +98,26 @@
 | 两个窗口打开同一条记录 → 另一人先处理 → 当前窗口再提交 | 提示最新结果，保留未提交的输入，不重复执行或覆盖 |
 | 先查甲再查乙 → 乙先返回 → 甲最后返回 | 当前条件、结果和可操作对象都属于乙 |
 
-用 Playwright 时，在浏览器里换掉某个接口的返回，项目代码不用动。地址换成页面实际请求的：
+在写入已隔离的独立测试页，用 Playwright 模拟读取失败。地址和等待条件按实际页面调整。保留原有的写入拦截器；同一路径的其他请求交回已有规则。
 
 ```js
 async (page) => {
-  await page.route('**/api/orders*', (route) => route.fulfill({ status: 500, json: {} }));   // 失败
-  // route.fulfill({ json: data })  返回准备好的数据
-  // () => {}                       一直不返回，看加载状态
-  // route.abort()                  断网
-  await page.reload();
+  const pattern = '**/api/orders*';
+  const failRead = (route) => route.request().method() === 'GET'
+    ? route.fulfill({ status: 500, json: {} })
+    : route.fallback();
+  await page.route(pattern, failRead);
+  try {
+    await page.reload();
+    await page.getByRole('alert').waitFor();
+    return await page.screenshot();
+  } finally {
+    await page.unroute(pattern, failRead);
+  }
 }
 ```
 
-看完用 `page.unroute('**/api/orders*')` 恢复。
+按需用 `route.fulfill({ json: data })` 返回准备好的数据，或用 `route.abort()` 模拟断网。测试加载状态时给延迟设定上限，结束后重新加载测试页。
 
 ## 每个字段怎么挑
 

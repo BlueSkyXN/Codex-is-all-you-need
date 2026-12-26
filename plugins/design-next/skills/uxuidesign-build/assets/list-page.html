@@ -69,6 +69,7 @@
   dialog { width: 520px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); padding: 24px; border: 1px solid var(--line); border-radius: 12px; color: inherit; }
   dialog::backdrop { background: rgb(0 0 0 / 0.4); }
   dialog h2 { margin: 0 0 20px; font-size: 16px; }
+  #details dd { margin: 4px 0 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
   form { display: grid; gap: 12px; }
   .item { display: grid; gap: 4px; } .item .field { width: 100%; } .item .short { width: 180px; } .item textarea { height: 72px; padding: 6px 10px; resize: vertical; }
   .item [aria-invalid] { border-color: var(--danger); }
@@ -117,12 +118,21 @@
   <h2 id="title"></h2>
   <form id="form" novalidate>
     <div class="item"><label for="who">责任人</label><select class="field" id="who" aria-describedby="who-wrong"><option value="">选择</option><option>李伟</option><option>张敏</option><option>阿卜杜热合曼·麦麦提</option></select><p class="wrong" id="who-wrong"></p></div>
-    <div class="item"><label for="due">处理期限</label><input class="field short" id="due" type="date" aria-describedby="due-wrong"><p class="wrong" id="due-wrong"></p></div>
+    <div class="item"><label for="due">处理期限</label><input class="field short" id="due" type="date" value="2026-12-26" aria-describedby="due-wrong"><p class="wrong" id="due-wrong"></p></div>
     <div class="item"><label for="note">说明（选填）</label><textarea class="field" id="note"></textarea></div>
     <p class="failed" id="failed" role="alert" hidden>没有指派成功，检查网络后重试。填的内容还在。</p>
     <footer id="actions"><span></span><button type="button" class="button" id="cancel">取消</button><button class="button primary" id="ok"></button></footer>
     <footer id="leave" hidden><span>放弃填写的内容？</span><button type="button" class="button" id="stay">继续填写</button><button type="button" class="button" id="drop">放弃</button></footer>
   </form>
+</dialog>
+<dialog id="details" aria-labelledby="details-title">
+  <h2 id="details-title"></h2>
+  <dl>
+    <dt>责任人</dt><dd id="saved-owner"></dd>
+    <dt>处理期限</dt><dd id="saved-due"></dd>
+    <dt>说明</dt><dd id="saved-note"></dd>
+  </dl>
+  <form method="dialog"><button class="button">关闭</button></form>
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 
@@ -148,12 +158,16 @@
     const [machine, shop, problems] = MACHINES[(i * 5 + (i >> 3)) % MACHINES.length];
     return { id: 1000 + i, machine, shop, problem: problems[(i >> 1) % problems.length], level: LEVELS[i % 8 === 0 ? 0 : i % 3 === 0 ? 1 : 2], at: NOW - (i * i * 7 + 4) * 6e4, owner: i > 46 ? ['李伟', '张敏'][i % 2] : '' };
   });
-  const rows = state === 'done' ? sample().filter((row) => row.owner) : JSON.parse(sessionStorage.getItem('rows') || 'null') || sample();
-  const save = () => { if (state !== 'done') sessionStorage.setItem('rows', JSON.stringify(rows)); };
+  let rows = state === 'done' ? sample().filter((row) => row.owner) : JSON.parse(sessionStorage.getItem('rows') || 'null') || sample();
+  function save(next) {
+    if (state !== 'done') sessionStorage.setItem('rows', JSON.stringify(next));
+    rows = next;
+  }
 
   // 筛选、排序、页码都写进地址，刷新后还在
   const tab = params.get('tab') === 'doing' ? 'doing' : 'todo';
-  let page = Number(params.get('page')) || 1;
+  const requestedPage = Number(params.get('page'));
+  let page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   let sort = params.get('sort') === 'at' ? 'at' : 'level';
   let broken = state === 'fail';
   const picked = new Set();
@@ -218,7 +232,7 @@
         <td class="rank">${level(row.level)}${row.shop && `<span class="phone-only muted">${row.shop}</span>`}<span class="phone-only muted">${when(row.at)}</span></td>
         <td class="shop">${row.shop || '—'}</td>
         <td class="when"><time datetime="${new Date(row.at).toISOString()}" title="${full(row.at)}">${when(row.at)}</time></td>
-        <td class="act">${tab === 'todo' ? `<button class="link" data-id="${row.id}" ${picked.size ? 'style="visibility: hidden"' : ''} aria-label="指派 ${escape(row.machine)}">指派</button>` : escape(row.owner)}</td></tr>`).join('')}</tbody></table>
+        <td class="act">${tab === 'todo' ? `<button class="link" data-id="${row.id}" ${picked.size ? 'style="visibility: hidden"' : ''} aria-label="指派 ${escape(row.machine)}">指派</button>` : `<button class="link" data-details="${row.id}" aria-label="查看 ${escape(row.machine)} 指派详情，责任人 ${escape(row.owner)}">${escape(row.owner)}</button>`}</td></tr>`).join('')}</tbody></table>
       <div class="foot"><span>第 ${(page - 1) * PAGE + 1} 到 ${(page - 1) * PAGE + shown.length} 条，共 ${list.length} 条</span>${pages > 1 ? `<div><button class="button" data-step="-1" aria-disabled="${page === 1}">上一页</button><button class="button" data-step="1" aria-disabled="${page === pages}">下一页</button></div>` : ''}</div>`;
 
     // 表头复选框只管本页；选满后给出“选择全部”
@@ -244,6 +258,14 @@
   $('list').addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (button?.dataset.id) open([Number(button.dataset.id)]);
+    if (button?.dataset.details) {
+      const row = rows.find((item) => item.id === Number(button.dataset.details));
+      $('details-title').textContent = `${row.machine} · 指派详情`;
+      $('saved-owner').textContent = row.owner;
+      $('saved-due').textContent = row.due || '未记录';
+      $('saved-note').textContent = row.note || '未填写';
+      $('details').showModal();
+    }
     if (button?.dataset.sort) { sort = button.dataset.sort; page = 1; draw(); $('list').querySelector(`[data-sort="${sort}"]`).focus(); }
     if (button?.dataset.step && button.getAttribute('aria-disabled') !== 'true') { page += Number(button.dataset.step); draw(); scrollTo(0, 0); $('list').querySelector(`[data-step="${button.dataset.step}"]`)?.focus({ preventScroll: true }); }
   });
@@ -276,7 +298,6 @@
   function open(ids) {
     target = ids;
     $('form').reset();
-    $('due').value = '2026-12-26';
     mark('who', ''); mark('due', '');
     $('failed').hidden = $('leave').hidden = true;
     $('actions').hidden = false;
@@ -287,7 +308,7 @@
   // 填过内容再关闭，先问一句
   const leave = () => {
     if (sending) return;
-    if (!$('who').value && !$('note').value) return $('dialog').close();
+    if (!$('who').value && !$('note').value && $('due').value === $('due').defaultValue) return $('dialog').close();
     $('actions').hidden = true; $('leave').hidden = false; $('stay').focus();
   };
   $('cancel').onclick = leave;
@@ -297,27 +318,39 @@
 
   $('form').onsubmit = (event) => { event.preventDefault(); submit(); };
   async function submit() {
-    if (sending) return;                                                     // 忽略重复点击
+    if (sending || !$('leave').hidden) return;
     const good = [rules.who(), rules.due()];
     if (!good.every(Boolean)) return $(good[0] ? 'due' : 'who').focus();     // 焦点移到第一个错误
+    const assignment = { owner: $('who').value, due: $('due').value, note: $('note').value };
+    const ids = [...target];
+    const previous = new Map(rows.filter((row) => ids.includes(row.id)).map((row) => [row.id, row]));
     sending = true;
+    const fields = [$('who'), $('due'), $('note'), $('cancel')];
+    fields.forEach((field) => { field.disabled = true; });
     $('failed').hidden = true;
     const label = $('ok').textContent;
     $('ok').setAttribute('aria-disabled', 'true');
     $('ok').innerHTML = `<span class="spin" aria-hidden="true"></span>${label}`;
-    await new Promise((done) => setTimeout(done, 600));                      // 换成真实请求
-    sending = false;
-    $('ok').removeAttribute('aria-disabled');
-    $('ok').textContent = label;
-    if (unlucky) { unlucky = false; $('failed').hidden = false; return; }
-    const owner = $('who').value;
-    const next = nextAfter(target);
-    target.forEach((id) => { rows.find((row) => row.id === id).owner = owner; picked.delete(id); });
-    save();
+    const next = nextAfter(ids);
+    try {
+      await new Promise((done) => setTimeout(done, 600));                    // 换成真实请求
+      if (unlucky) { unlucky = false; $('failed').hidden = false; return; }
+      save(rows.map((row) => previous.has(row.id) ? { ...row, ...assignment } : row));
+    } catch {
+      $('failed').textContent = '浏览器未能保存指派结果，请检查存储设置后重试。填的内容还在。';
+      $('failed').hidden = false;
+      return;
+    } finally {
+      sending = false;
+      fields.forEach((field) => { field.disabled = false; });
+      $('ok').removeAttribute('aria-disabled');
+      $('ok').textContent = label;
+    }
+    ids.forEach((id) => picked.delete(id));
     $('dialog').close();
     draw();
     moveFocus(next);
-    notify(`已指派 ${target.length} 条给 ${owner}`, [...target]);
+    notify(`已指派 ${ids.length} 条给 ${assignment.owner}`, previous);
   }
   // 处理完的那几行会消失，焦点移到下一行，免得掉回页面开头
   const nextAfter = (ids) => { const list = matching().map((row) => row.id); const last = Math.max(...ids.map((id) => list.indexOf(id))); return list.slice(last + 1).concat(list).find((id) => !ids.includes(id)); };
@@ -328,10 +361,20 @@
   // 鼠标或键盘焦点停在提示条上时不消失，离开后重新计时。focusin、focusout 没有对应的 on 属性，要用 addEventListener
   const countdown = () => { clearTimeout(timer); if (!toast.matches(':hover, :focus-within')) timer = setTimeout(() => { toast.hidden = true; }, 8000); };
   for (const name of ['mouseenter', 'mouseleave', 'focusin', 'focusout']) toast.addEventListener(name, countdown);
-  function notify(text, ids) {
+  function notify(text, previous) {
     toast.innerHTML = `${escape(text)} <button class="link">撤销</button>`;
     toast.hidden = false;
-    toast.querySelector('button').onclick = () => { ids.forEach((id) => { rows.find((row) => row.id === id).owner = ''; }); save(); toast.hidden = true; draw(); moveFocus(ids[0]); };
+    toast.querySelector('button').onclick = () => {
+      try {
+        save(rows.map((row) => previous.get(row.id) || row));
+      } catch {
+        toast.firstChild.textContent = '未能保存撤销结果，原指派仍有效。';
+        return;
+      }
+      toast.hidden = true;
+      draw();
+      moveFocus(previous.keys().next().value);
+    };
     countdown();
   }
 

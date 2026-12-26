@@ -1,15 +1,32 @@
-async function measure(page) {
-  // 测量界面的实际数值：列表密度、溢出、截断、字号、行长、断行、字体、控件高度、圆角、间距、对比度和常见套路。
-  // 不改动页面。结果里没有出现的项，表示没有发现。怎么运行、怎么读结果见 ../references/measuring.md。
-  //
-  // 两种用法：
-  // 1. Playwright：把本文件作为 (page) => 结果 的函数执行。依次测 1440、1024、390、320 四个宽度，
-  //    另在六种手机宽度上查断行，读出实际使用的字体，再走一遍 Tab 键、深色模式和“减少动态效果”，
-  //    结束后恢复原来的窗口、滚动位置和设置。
-  // 2. 只能在页面里执行脚本的工具或浏览器控制台：不传参数调用，只测当前状态。
+async function measure(page, options) {
+  // measure(page) 和浏览器里的 measure() 默认只读当前视口。多宽度和键盘检查会触发页面事件，
+  // 仅在写入已隔离的测试页显式调用 measure(page, { interactive: true })。见 ../references/measuring.md。
   if (page && typeof page.evaluate === 'function') {
+    if (options?.interactive !== true) return page.evaluate(measure);
     const original = page.viewportSize();
-    const scrollBefore = await page.evaluate(() => [scrollX, scrollY]);
+    if (!original) throw new Error('交互检查需要可恢复尺寸的独立测试视口。');
+    const saved = await page.evaluateHandle(() => {
+      let focus = document.activeElement;
+      while (focus?.shadowRoot?.activeElement) focus = focus.shadowRoot.activeElement;
+      return { focus, left: scrollX, top: scrollY };
+    });
+    try {
+      return await runInteractive();
+    } finally {
+      try {
+        await page.setViewportSize(original);
+        await saved.evaluate(({ focus, left, top }) => {
+          if (focus === document.body) document.activeElement?.blur?.();
+          else if (focus?.isConnected) focus.focus?.({ preventScroll: true });
+          scrollTo({ left, top, behavior: 'instant' });
+        });
+      } finally {
+        await saved.dispose();
+      }
+    }
+  }
+
+  async function runInteractive() {
     const report = {};
     const compact = (value) => Object.fromEntries(Object.entries(value || {}).filter(([, item]) => item && (typeof item !== 'object' || Object.keys(item).length > 0)));
     let onDesktop = [];
@@ -56,8 +73,9 @@ async function measure(page) {
 
     // 实际用了哪款字体。没安装、没加载成功或缺字时，浏览器会换成别的，从样式里看不出来。
     await page.setViewportSize({ width: 1440, height: 900 });
+    let cdp;
     try {
-      const cdp = await page.context().newCDPSession(page);
+      cdp = await page.context().newCDPSession(page);
       await cdp.send('DOM.enable');
       await cdp.send('CSS.enable');
       await cdp.send('DOM.getDocument');
@@ -87,9 +105,10 @@ async function measure(page) {
         }));
         report.renderedFonts.push(`${name} → ${[...rendered].join('、')}`);
       }
-      await cdp.detach();
     } catch {
       report.renderedFonts = '读不到，只有 Chromium 提供';
+    } finally {
+      await cdp?.detach();
     }
 
     // 键盘：从页面开头按 Tab，看焦点停在哪里、看不看得出来、有没有被固定栏盖住。
@@ -100,29 +119,42 @@ async function measure(page) {
         const s = getComputedStyle(node, pseudo);
         return [s.outlineStyle === 'none' ? '' : `${s.outlineStyle}${s.outlineWidth}${s.outlineColor}`, s.boxShadow, s.borderColor, s.backgroundColor, s.color, s.textDecorationLine, s.opacity, s.transform, s.clipPath, s.position].join();
       })).join('|');
-      document.activeElement?.blur?.();
+      // blur() 会保留上一次 Tab 的起点。从当前模态框或页面的开头重新定位。
+      const start = document.createElement('span');
+      start.tabIndex = -1;
+      const root = document.querySelector('dialog:modal') || document.body;
+      root.prepend(start);
+      try {
+        start.focus({ preventScroll: true });
+      } finally {
+        start.remove();
+      }
       scrollTo(0, 0);
       const focusable = [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')];
       return { look, rest: new Map(focusable.map((el) => [el, look(el)])), seen: new Set() };
     });
     const stops = [];
     const LIMIT = 40;
-    for (let index = 0; index < LIMIT; index += 1) {
-      await page.keyboard.press('Tab');
-      await page.waitForTimeout(30);
-      const stop = await page.evaluate(({ look, rest, seen }) => {
-        let el = document.activeElement;
-        while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
-        if (!el || el === document.body || el === document.documentElement || seen.has(el)) return null;
-        seen.add(el);
-        const box = el.getBoundingClientRect();
-        const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-        const kind = `${el.tagName.toLowerCase()}${[...el.classList].slice(0, 2).map((name) => `.${name}`).join('')}`;
-        const name = (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || el.innerText || el.placeholder || '').replace(/\s+/g, ' ').trim().slice(0, 24);
-        return { kind, name: name || kind, visible: !rest.has(el) || rest.get(el) !== look(el), covered: Boolean(top) && !el.contains(top) && !top.contains(el) && !el.labels?.[0]?.contains(top) };
-      }, probe);
-      if (!stop) break;
-      stops.push(stop);
+    try {
+      for (let index = 0; index < LIMIT; index += 1) {
+        await page.keyboard.press('Tab');
+        await page.waitForTimeout(30);
+        const stop = await page.evaluate(({ look, rest, seen }) => {
+          let el = document.activeElement;
+          while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+          if (!el || el === document.body || el === document.documentElement || seen.has(el)) return null;
+          seen.add(el);
+          const box = el.getBoundingClientRect();
+          const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          const kind = `${el.tagName.toLowerCase()}${[...el.classList].slice(0, 2).map((name) => `.${name}`).join('')}`;
+          const name = (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || el.innerText || el.placeholder || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+          return { kind, name: name || kind, visible: !rest.has(el) || rest.get(el) !== look(el), covered: Boolean(top) && !el.contains(top) && !top.contains(el) && !el.labels?.[0]?.contains(top) };
+        }, probe);
+        if (!stop) break;
+        stops.push(stop);
+      }
+    } finally {
+      await probe.dispose();
     }
     const grouped = (items) => {
       const groups = new Map();
@@ -138,26 +170,33 @@ async function measure(page) {
     await page.evaluate(() => document.activeElement?.blur?.());
 
     if (typeof page.emulateMedia === 'function') {
-      // 深色：只在页面跟随系统设置时测得到。用按钮切换主题的，切换后再运行一次。
-      const base = () => [document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor).join();
-      const light = await page.evaluate(base);
-      await page.emulateMedia({ colorScheme: 'dark' });
-      await page.waitForTimeout(250);
-      if (await page.evaluate(base) !== light) report.dark = { followsSystem: true, contrast: (await page.evaluate(measure)).contrast };
-      // 减少动态效果：列出仍在移动、旋转、缩放的动画。加载用的转圈可以保留。
-      await page.emulateMedia({ colorScheme: null, reducedMotion: 'reduce' });
-      await page.waitForTimeout(250);
-      const moving = await page.evaluate(() => document.getAnimations()
-        .filter((animation) => animation.playState === 'running' && (animation.effect?.getKeyframes?.() || []).some((frame) => Object.keys(frame).some((key) => /^(transform|translate|rotate|scale|left|top|right|bottom|offsetDistance|backgroundPosition)/.test(key))))
-        .map((animation) => animation.effect.target)
-        .filter(Boolean)
-        .map((el) => ({ kind: `${el.tagName.toLowerCase()}${[...el.classList].slice(0, 2).map((name) => `.${name}`).join('')}`, name: (el.textContent || '').trim().slice(0, 20) })));
-      if (moving.length) report.reducedMotion = { stillMoving: grouped(moving) };
-      await page.emulateMedia({ colorScheme: null, reducedMotion: null });
+      const media = await page.evaluate(() => ({
+        colorScheme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+        reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'no-preference',
+      }));
+      try {
+        // 深色：只在页面跟随系统设置时测得到。用按钮切换主题的，切换后再运行一次。
+        const base = () => [document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor).join();
+        await page.emulateMedia({ colorScheme: 'light' });
+        await page.waitForTimeout(250);
+        const light = await page.evaluate(base);
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.waitForTimeout(250);
+        if (await page.evaluate(base) !== light) report.dark = { followsSystem: true, contrast: (await page.evaluate(measure)).contrast };
+        // 减少动态效果：列出仍在移动、旋转、缩放的动画。加载用的转圈可以保留。
+        await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+        await page.waitForTimeout(250);
+        const moving = await page.evaluate(() => document.getAnimations()
+          .filter((animation) => animation.playState === 'running' && (animation.effect?.getKeyframes?.() || []).some((frame) => Object.keys(frame).some((key) => /^(transform|translate|rotate|scale|left|top|right|bottom|offsetDistance|backgroundPosition)/.test(key))))
+          .map((animation) => animation.effect.target)
+          .filter(Boolean)
+          .map((el) => ({ kind: `${el.tagName.toLowerCase()}${[...el.classList].slice(0, 2).map((name) => `.${name}`).join('')}`, name: (el.textContent || '').trim().slice(0, 20) })));
+        if (moving.length) report.reducedMotion = { stillMoving: grouped(moving) };
+      } finally {
+        await page.emulateMedia(media);
+      }
     }
 
-    if (original) await page.setViewportSize(original);
-    await page.evaluate(([left, top]) => scrollTo({ left, top, behavior: 'instant' }), scrollBefore);
     return report;
   }
 
@@ -305,6 +344,8 @@ async function measure(page) {
   });
   const marker = document.createRange();
   // 实际折成几行，每行多宽。字号不同的行内文字顶部不齐，竖直方向重叠一半以上就算同一行。
+  const sameLine = (a, b) => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+    >= Math.min(a.bottom - a.top, b.bottom - b.top) / 2;
   const lineWidths = (nodes) => {
     const lines = [];
     const rects = nodes.flatMap((node) => {
@@ -313,7 +354,7 @@ async function measure(page) {
     }).filter((rect) => rect.width > 0).sort((a, b) => a.top - b.top);
     for (const rect of rects) {
       const line = lines[lines.length - 1];
-      if (line && Math.min(line.bottom, rect.bottom) - Math.max(line.top, rect.top) >= Math.min(line.bottom - line.top, rect.height) / 2) {
+      if (line && sameLine(line, rect)) {
         Object.assign(line, { left: Math.min(line.left, rect.left), right: Math.max(line.right, rect.right), bottom: Math.max(line.bottom, rect.bottom) });
       } else {
         lines.push({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
@@ -335,7 +376,7 @@ async function measure(page) {
     const nodes = flow(el);
     const text = nodes.map((node) => node.data).join('');
     const heading = /^H[1-6]$/.test(el.tagName);
-    if (text.trim().length < 4 || (text.trim().length > 40 && !heading) || el.querySelector('br')) continue;
+    if (text.trim().length < 2 || (text.trim().length > 40 && !heading) || el.querySelector('br')) continue;
     const boxAt = (index) => {
       let rest = index;
       for (const node of nodes) {
@@ -348,11 +389,11 @@ async function measure(page) {
       }
       return undefined;
     };
-    // 同一行时单位在数字右边；跑到数字左边，说明换行了。
+    // 右对齐或居中的金额断行后，单位仍可能在数字右边，按实际行位置判断。
     const split = [...text.matchAll(numberUnit)].find((match) => {
       const number = boxAt(match.index);
       const unit = boxAt(match.index + match[0].length - match[1].length);
-      return number && unit && unit.left < number.right - 1;
+      return number && unit && unit.top > number.top && !sameLine(number, unit);
     });
     if (split) {
       splitUnits.push([el, { split: `${text.slice(0, split.index + 1).match(/[\d,.]+$/)?.[0] || ''} / ${split[1]}` }]);
@@ -561,10 +602,30 @@ async function measure(page) {
     }
     return Math.max(0, right - left) * Math.max(0, bottom - top) < width * height * 0.2;
   };
-  const onScreen = page?.expected ? texts.filter((el) => ownText(el).length > 1 && !el.closest('nav, aside, [role="navigation"]') && !cutAway(el)).map((el) => ({ text: ownText(el), kind: selector(el) })) : [];
-  const nowShown = new Set(onScreen.map((item) => item.text));
+  // 同一行里的数据在手机上可能从独立单元格移到另一个单元格。保留行和语义角色，
+  // 按出现次数配对，避免别处的同名按钮或正文掩盖已经消失的列。
+  const onScreen = [];
+  if (page?.expected) {
+    for (const el of texts) {
+      const text = ownText(el);
+      if (!/[\p{L}\p{N}]/u.test(text) || el.closest('nav, aside, [role="navigation"]') || cutAway(el)) continue;
+      const area = el.closest('table, section, form, dialog, [role="region"]');
+      const region = area?.id || area?.getAttribute('aria-label') || area?.tagName || '';
+      const row = el.closest('tr')?.rowIndex;
+      const control = el.closest('button, a[href], [role="button"], th, [role="columnheader"]');
+      const role = control?.getAttribute('role') || control?.tagName || 'text';
+      const key = JSON.stringify([region, row, role.toLowerCase(), text]);
+      onScreen.push({ key, text, kind: selector(el) });
+    }
+  }
+  const nowShown = new Map();
+  for (const { key } of onScreen) nowShown.set(key, (nowShown.get(key) || 0) + 1);
   const gone = new Map();
-  for (const { text, kind } of page?.expected || []) if (!nowShown.has(text)) gone.set(kind, { example: `${kind} “${text.slice(0, 24)}”`, count: (gone.get(kind)?.count || 0) + 1 });
+  for (const { key, text, kind } of page?.expected || []) {
+    const count = nowShown.get(key) || 0;
+    if (count) nowShown.set(key, count - 1);
+    else gone.set(kind, { example: `${kind} “${text.slice(0, 24)}”`, count: (gone.get(kind)?.count || 0) + 1 });
+  }
   const missing = [...gone.values()].sort((a, b) => b.count - a.count);
 
   // 横向溢出

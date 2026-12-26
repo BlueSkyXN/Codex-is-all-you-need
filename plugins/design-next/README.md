@@ -102,7 +102,7 @@ tokens, components, and design documents override all of it.
 
 ## Page scripts
 
-The scripts leave the page as it was and send nothing anywhere.
+By default, `measure(page)` reads the current viewport without moving focus, scrolling, resizing, or changing media preferences. The in-page `measure()` call has the same scope.
 
 | Script | Reports |
 |---|---|
@@ -110,10 +110,7 @@ The scripts leave the page as it was and send nothing anywhere.
 | [inventory.js](skills/uxuidesign-review/scripts/inventory.js) | Every heading, link, button, field, column header, and detail label on the page, one per line, so a diff shows what a redesign dropped |
 | [dissect.js](skills/uxuidesign-research/scripts/dissect.js) | Design tokens and what they resolve to, the type scale, the layers behind visual effects, shadows, transitions and running animations, breakpoints, fonts, and evidence about the stack |
 
-- With Playwright, run the file as a function that receives `page`. `measure.js`
-  covers 1440, 1024, 390, and 320 wide in one call, checks line breaks at other
-  phone widths, scrolls the page once, and restores the window size and scroll
-  position.
+- For interactive checks, use a disposable Playwright page with test data and writes isolated or intercepted. Call `measure(page, { interactive: true })` to check four viewports, six additional line-break samples, fonts, keyboard navigation and media preferences. Scrolling, resizing or moving focus can trigger application events such as autosave. Restoring the view cannot undo those actions.
 - With a tool that only evaluates page scripts, serve the folder on localhost and
   load the file with a script tag instead of pasting it.
   [measuring](skills/uxuidesign-review/references/measuring.md) has the snippet.
@@ -176,7 +173,13 @@ claude plugin validate --strict plugins/design-next
 git diff --check -- plugins/design-next
 ```
 
-- After changing `measure.js`, run it on `examples.html?side=bad`,
+Run the browser regressions from the repository root with Node.js 22, `playwright-core` and Chrome. Set `CHROME_BIN` to the Chrome executable if Playwright has no local Chromium. The [CI workflow](../../.github/workflows/ci.yml) installs the test dependency only in the browser job.
+
+```bash
+node --test tests/design_next_browser.cjs
+```
+
+- After changing `measure.js`, run the [measurement regression](../../tests/design_next_measure.js) with a disposable Playwright page and the measurement function. Then run interactive checks on `examples.html?side=bad`,
   `examples.html?side=good`, and `list-page.html`. The first must report the
   planted defects. The good side may report only one name in `clippedText`,
   shortened with its full text in `title`. The list page may report only its

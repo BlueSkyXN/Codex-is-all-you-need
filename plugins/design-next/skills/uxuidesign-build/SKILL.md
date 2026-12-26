@@ -4,7 +4,7 @@ description: "做新的页面、弹窗、表单或组件：先定主次和骨架
 disable-model-invocation: true
 metadata:
   version: "0.2"
-  updated: "2026-12-26"
+  updated: "2026-12-27"
 ---
 
 # 做界面

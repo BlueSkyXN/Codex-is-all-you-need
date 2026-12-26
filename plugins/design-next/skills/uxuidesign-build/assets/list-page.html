@@ -174,9 +174,21 @@
     }
   }
   let rows = readRows();
-  function save(next) {
+  // 提交和撤销都只替换本批记录。任一目标已变化时，整批停下，保留最新数据。
+  function save(before, after) {
+    const latest = readRows();
+    if (!latest) throw new Error('无法读取原记录');
+    const byId = new Map(latest.map((row) => [row.id, row]));
+    for (const [id, original] of before) {
+      if (JSON.stringify(byId.get(id)) !== JSON.stringify(original)) {
+        refresh(latest);
+        return false;
+      }
+    }
+    const next = latest.map((row) => after.get(row.id) || row);
     if (state !== 'done') sessionStorage.setItem('rows', JSON.stringify(next));
     rows = next;
+    return true;
   }
 
   // 筛选、排序、页码都写进地址，刷新后还在
@@ -223,12 +235,18 @@
   };
   const head = (extra = '') => `<thead><tr><th>${extra}</th><th scope="col">设备和异常</th><th scope="col" ${sort === 'level' ? 'aria-sort="descending"' : ''}><button data-sort="level">严重程度</button></th><th scope="col">车间</th><th scope="col" ${sort === 'at' ? 'aria-sort="descending"' : ''}><button data-sort="at">发现时间</button></th><th scope="col">${tab === 'todo' ? '操作' : '责任人'}</th></tr></thead>`;
 
+  function refresh(latest) {
+    rows = latest;
+    for (const id of picked) if (!rows?.some((row) => row.id === id && !row.owner)) picked.delete(id);
+    draw();
+  }
+
   function draw() {
-    if (!rows) return say('无法读取此标签页的记录', '请检查浏览器存储设置后重试，或在新标签页打开范例。', '重试', () => { rows = readRows(); draw(); });
-    $('todo').textContent = broken ? '' : rows.filter((row) => !row.owner).length;   // 没取到时不写数字
-    $('doing').textContent = broken ? '' : rows.filter((row) => row.owner).length;
+    $('todo').textContent = broken || !rows ? '' : rows.filter((row) => !row.owner).length;   // 没取到时不写数字
+    $('doing').textContent = broken || !rows ? '' : rows.filter((row) => row.owner).length;
     $('filters').hidden = picked.size > 0;
     $('bulk').hidden = picked.size === 0;
+    if (!rows) return say('无法读取此标签页的记录', '请检查浏览器存储设置后重试，或在新标签页打开范例。', '重试', () => refresh(readRows()));
     if (broken) return say('暂时没有加载出来', '异常记录没有丢失，稍后再试。', '重试', () => { broken = false; draw(); });
     $('order').value = sort;
     const list = matching();
@@ -279,7 +297,7 @@
       $('details-title').textContent = `${row.machine} · 指派详情`;
       $('saved-owner').textContent = row.owner;
       $('saved-due').textContent = row.due || '未记录';
-      $('saved-note').textContent = row.note || '未填写';
+      $('saved-note').textContent = row.note === '' ? '未填写' : row.note ?? '未记录';
       $('details').showModal();
     }
     if (button?.dataset.sort) { sort = button.dataset.sort; page = 1; draw(); $('list').querySelector(`[data-sort="${sort}"]`).focus(); }
@@ -298,7 +316,7 @@
   $('assign').onclick = () => open([...picked]);
 
   // 指派
-  let target = [];
+  let target = new Map();
   let sending = false;
   let unlucky = state === 'savefail';
   const today = full(NOW).slice(0, 10);
@@ -312,7 +330,7 @@
     $(id).oninput = () => { if ($(id).hasAttribute('aria-invalid')) rules[id](); };   // 已经报错的边改边消
   }
   function open(ids) {
-    target = ids;
+    target = new Map(rows.filter((row) => ids.includes(row.id)).map((row) => [row.id, row]));
     $('form').reset();
     mark('who', ''); mark('due', '');
     $('failed').hidden = $('leave').hidden = true;
@@ -338,8 +356,9 @@
     const good = [rules.who(), rules.due()];
     if (!good.every(Boolean)) return $(good[0] ? 'due' : 'who').focus();     // 焦点移到第一个错误
     const assignment = { owner: $('who').value, due: $('due').value, note: $('note').value };
-    const ids = [...target];
-    const previous = new Map(rows.filter((row) => ids.includes(row.id)).map((row) => [row.id, row]));
+    const previous = target;
+    const ids = [...previous.keys()];
+    const assigned = new Map(Array.from(previous, ([id, row]) => [id, { ...row, ...assignment }]));
     sending = true;
     const fields = [$('who'), $('due'), $('note'), $('cancel')];
     fields.forEach((field) => { field.disabled = true; });
@@ -347,11 +366,15 @@
     const label = $('ok').textContent;
     $('ok').setAttribute('aria-disabled', 'true');
     $('ok').innerHTML = `<span class="spin" aria-hidden="true"></span>${label}`;
-    const next = nextAfter(ids);
+    const next = rows && nextAfter(ids);
     try {
       await new Promise((done) => setTimeout(done, 600));                    // 换成真实请求
       if (unlucky) { unlucky = false; $('failed').hidden = false; return; }
-      save(rows.map((row) => previous.has(row.id) ? { ...row, ...assignment } : row));
+      if (!save(previous, assigned)) {
+        $('failed').textContent = '所选记录已变化，本次未指派。请返回列表核对后重新选择。';
+        $('failed').hidden = false;
+        return;
+      }
     } catch {
       $('failed').textContent = '浏览器未能保存指派结果，请检查存储设置后重试。填的内容还在。';
       $('failed').hidden = false;
@@ -366,7 +389,7 @@
     $('dialog').close();
     draw();
     moveFocus(next);
-    notify(`已指派 ${ids.length} 条给 ${assignment.owner}`, previous);
+    notify(`已指派 ${ids.length} 条给 ${assignment.owner}`, previous, assigned);
   }
   // 处理完的那几行会消失，焦点移到下一行，免得掉回页面开头
   const nextAfter = (ids) => { const list = matching().map((row) => row.id); const last = Math.max(...ids.map((id) => list.indexOf(id))); return list.slice(last + 1).concat(list).find((id) => !ids.includes(id)); };
@@ -377,14 +400,18 @@
   // 鼠标或键盘焦点停在提示条上时不消失，离开后重新计时。focusin、focusout 没有对应的 on 属性，要用 addEventListener
   const countdown = () => { clearTimeout(timer); if (!toast.matches(':hover, :focus-within')) timer = setTimeout(() => { toast.hidden = true; }, 8000); };
   for (const name of ['mouseenter', 'mouseleave', 'focusin', 'focusout']) toast.addEventListener(name, countdown);
-  function notify(text, previous) {
+  function notify(text, previous, assigned) {
     toast.innerHTML = `${escape(text)} <button class="link">撤销</button>`;
     toast.hidden = false;
     toast.querySelector('button').onclick = () => {
       try {
-        save(rows.map((row) => previous.get(row.id) || row));
+        if (!save(assigned, previous)) {
+          toast.textContent = '记录已变化，本次未撤销。请核对最新记录。';
+          countdown();
+          return;
+        }
       } catch {
-        toast.firstChild.textContent = '未能保存撤销结果，原指派仍有效。';
+        toast.firstChild.textContent = '未能撤销，请检查浏览器存储设置后重试。';
         return;
       }
       toast.hidden = true;
@@ -393,6 +420,16 @@
     };
     countdown();
   }
+
+  // 前进或后退可能恢复整页旧状态，脚本不会重新初始化。
+  addEventListener('pageshow', (event) => {
+    if (!event.persisted || state === 'loading') return;
+    const latest = readRows();
+    if (JSON.stringify(latest) === JSON.stringify(rows)) return;
+    toast.hidden = true;
+    $('details').close();
+    refresh(latest);
+  });
 
   for (const link of document.querySelectorAll('.tabs a')) if (link.search.includes(tab)) link.setAttribute('aria-current', 'page');
   if (state === 'loading') {

@@ -13,7 +13,10 @@ const measure = load(join(skills, 'uxuidesign-review/scripts/measure.js'));
 const origin = 'http://127.0.0.1:19165';
 let browser;
 before(async () => {
-  browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME_BIN,
+    ignoreDefaultArgs: ['--disable-back-forward-cache'],
+  });
 });
 after(async () => { await browser?.close(); });
 
@@ -125,6 +128,130 @@ for (const initial of ['denied', '{', '{}', '[null]']) {
     assert.deepEqual(errors, []);
   });
 }
+
+async function listPage(t) {
+  const page = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));
+  await page.goto(origin + '/list-page.html');
+  return page;
+}
+
+async function assign(page, id, note) {
+  await page.click('[data-id="' + id + '"]');
+  await page.selectOption('#who', { label: '李伟' });
+  await page.fill('#note', note);
+  await page.click('#ok');
+  await page.locator('#dialog').waitFor({ state: 'hidden' });
+}
+
+const assignedIds = page => page.evaluate(() => JSON.parse(sessionStorage.getItem('rows'))
+  .filter(row => row.id <= 1046 && row.owner).map(row => row.id));
+
+const updateRecord = (page, id, fields, snapshot) => page.evaluate(([id, fields, snapshot]) => {
+  const records = JSON.parse(snapshot || sessionStorage.getItem('rows'));
+  Object.assign(records.find(row => row.id === id), fields);
+  sessionStorage.setItem('rows', JSON.stringify(records));
+}, [id, fields, snapshot]);
+
+test('two history traversals keep both assignments and undo only the second', async t => {
+  const page = await listPage(t);
+  await page.click('a[href="?tab=doing"]');
+  await page.click('a[href="?tab=todo"]');
+  await assign(page, 1000, '第一次');
+  await page.goBack({ waitUntil: 'commit' });
+  await page.locator('a[aria-current][href="?tab=doing"]').waitFor();
+  const inProgress = await page.locator('[data-details="1000"]').count();
+  await page.goBack({ waitUntil: 'commit' });
+  await page.locator('a[aria-current][href="?tab=todo"]').waitFor();
+  const pending = await page.locator('[data-id="1000"]').count();
+  await assign(page, 1008, '第二次');
+  assert.deepEqual(await assignedIds(page), [1000, 1008]);
+  assert.deepEqual([inProgress, pending], [1, 0]);
+  await page.click('#toast button');
+  assert.deepEqual(await assignedIds(page), [1000]);
+});
+
+test('restored list drops stale selections and allows retry after a failed read', async t => {
+  const page = await listPage(t);
+  await assign(page, 1000, '已经指派');
+  await page.check('input[value="1008"]');
+  // A headless shell can evict history entries. Exercise the persisted event directly too.
+  const saved = await page.evaluate(() => {
+    const previous = sessionStorage.getItem('rows');
+    sessionStorage.setItem('rows', '{');
+    dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    return previous;
+  });
+  assert.equal(await page.locator('#todo').textContent(), '');
+  assert.equal(await page.locator('#bulk').isVisible(), false);
+  assert.equal(await page.locator('#toast').isVisible(), false);
+  assert.equal(await page.locator('[data-id]').count(), 0);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('rows')), '{');
+  await page.evaluate(value => sessionStorage.setItem('rows', value), saved);
+  await page.getByRole('button', { name: '重试' }).click();
+  assert.equal(await page.locator('#todo').textContent(), '46');
+  assert.deepEqual(await assignedIds(page), [1000]);
+  await page.check('input[value="1008"]');
+  await page.check('input[value="1016"]');
+  await updateRecord(page, 1008, { owner: '张敏' });
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  assert.equal(await page.locator('[data-id="1008"]').count(), 0);
+  assert.equal(await page.locator('input[value="1016"]').isChecked(), true);
+  assert.equal(await page.locator('#picked').textContent(), '已选 1 条');
+});
+
+test('save and undo preserve newer records and never replace unreadable storage', async t => {
+  const page = await listPage(t);
+  await assign(page, 1000, '第一条');
+  await page.reload();
+  await page.click('[data-id="1008"]');
+  await page.selectOption('#who', { label: '张敏' });
+  const saved = await page.evaluate(() => {
+    const previous = sessionStorage.getItem('rows');
+    document.querySelector('#form').requestSubmit();
+    sessionStorage.setItem('rows', '{');
+    return previous;
+  });
+  await page.locator('#ok:not([aria-disabled])').waitFor({ state: 'attached' });
+  assert.ok(await page.evaluate(() => sessionStorage.getItem('rows') === '{'));
+  assert.equal(await page.locator('#failed').isVisible(), true);
+  assert.equal(await page.inputValue('#who'), '张敏');
+  await updateRecord(page, 1016, { owner: '李伟' }, saved);
+  await page.click('#ok');
+  await page.locator('#toast').waitFor();
+  assert.deepEqual(await assignedIds(page), [1000, 1008, 1016]);
+  await updateRecord(page, 1024, { owner: '李伟' });
+  await page.click('#toast button');
+  assert.deepEqual(await assignedIds(page), [1000, 1016, 1024]);
+});
+
+test('stale assignment and undo cannot replace a newer edit to a target row', async t => {
+  const page = await listPage(t);
+  await assign(page, 1000, '第一次');
+  await updateRecord(page, 1000, { note: '后来补充' });
+  await page.click('#toast button');
+  assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('rows'))[0].note), '后来补充');
+  await page.check('input[value="1008"]');
+  await page.check('input[value="1016"]');
+  await page.click('#assign');
+  await page.selectOption('#who', { label: '张敏' });
+  await updateRecord(page, 1016, { owner: '李伟' });
+  await page.click('#ok');
+  await page.locator('#ok:not([aria-disabled])').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('#failed').isVisible(), true);
+  assert.deepEqual(await assignedIds(page), [1000, 1016]);
+  assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('rows')).find(r => r.id === 1016).owner), '李伟');
+});
+
+test('details distinguish a legacy missing note from a saved empty note', async t => {
+  const page = await listPage(t);
+  await assign(page, 1000, '');
+  await page.click('a[href="?tab=doing"]');
+  for (const [id, note] of [[1000, '未填写'], [1047, '未记录']]) {
+    await page.click('[data-details="' + id + '"]');
+    assert.equal(await page.locator('#saved-note').textContent(), note);
+    await page.click('#details button');
+  }
+});
 
 test('retry, read back the submitted fields and leave other records alone', async t => {
   const page = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));

@@ -22,5 +22,50 @@ jobs:
         run: python3 -m unittest discover -s tests
       - name: Codex Next surface gates
         run: python3 scripts/check_codex_next_surface.py
+      - name: Locate original commits after a squash
+        if: github.event_name == 'push'
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git rev-parse --verify --quiet HEAD^2 >/dev/null; then exit 0; fi
+          # Bind the source to the merged PR, even when its title was edited.
+          if ! prs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+              --jq '.[] | select(.merged_at and .base.ref == "main") | [.merge_commit_sha, .head.sha] | @tsv'); then
+            echo "::warning::PR history unavailable. Checking the pushed history strictly."
+            exit 0
+          fi
+          while read -r merged source; do
+            if [[ "$merged" == "$GITHUB_SHA" && "$source" =~ ^[0-9a-f]{40}$ ]]; then
+              git fetch --no-tags origin "$source"
+              echo "sha=$source" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done <<< "$prs"
       - name: Skill metadata gates
-        run: python3 scripts/check_skill_metadata.py check --base-ref origin/main
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PR_HEAD: ${{ steps.source.outputs.sha }}
+        run: |
+          # On a push, origin/main already points to the new tree.
+          if [[ "$BASE_REF" =~ ^0+$ ]]; then BASE_REF=HEAD; fi
+          args=(--base-ref "$BASE_REF")
+          if [[ -n "$PR_HEAD" ]]; then args+=(--pr-head "$PR_HEAD"); fi
+          python3 scripts/check_skill_metadata.py check "${args[@]}"
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Design Next in headless Chrome
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          CHROME_BIN=$(command -v google-chrome)
+          export CHROME_BIN
+          node --test tests/design_next_browser.cjs

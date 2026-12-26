@@ -3,8 +3,8 @@ name: uxuidesign-system
 description: "把项目已有的设计决定整理成 DESIGN.md，把零散样式合并到公共组件和变量，加深色模式或换品牌色，从用户认可的改动里总结规则。只在用户输入 $design-next:uxuidesign-system 或 /design-next:uxuidesign-system 时使用。"
 disable-model-invocation: true
 metadata:
-  version: "0.1"
-  updated: "2026-12-24"
+  version: "0.2"
+  updated: "2026-12-25"
 ---
 
 # 设计规范整理和收敛

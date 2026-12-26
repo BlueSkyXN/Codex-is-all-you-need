@@ -20,11 +20,31 @@
 
 组件的颜色和字体用自带的变体改，`className` 只管布局。同一段样式在很多地方重复，说明缺一个组件。
 
+**自己写公共组件时，先定好它和页面怎么分工：**
+
+| 定什么 | 写到什么程度 | 例子：审批按钮组 |
+|---|---|---|
+| 收什么 | 每个参数的类型、默认值，没传时显示什么 | `status`：待处理、提交中、已通过、已驳回、待确认；没传时不显示按钮 |
+| 报什么 | 用户做了哪个动作，带回哪些数据 | `onDecide(decision)`，值是 `approved` 或 `rejected` |
+| 不管什么 | 留给页面处理的事 | 不发请求，不判断有没有生效 |
+| 自己保证什么 | 键盘、焦点、长文字、减少动态效果 | 提交中用 `aria-disabled` 并忽略重复点击，焦点不丢 |
+
+**组件只报告用户做了什么，成没成功由页面按接口结果传回来。** 选完文件写“已选 2 个文件”，接口确认后才写“已上传”。
+
+```tsx
+// 反例：点了就显示成功，请求失败时仍写着“已通过”
+<button onClick={() => { setDone(true); approve(item.id); }}>{done ? "已通过" : "通过"}</button>
+// 正例：组件上报动作，显示什么由传进来的状态决定
+<DecisionButtons status={item.status} onDecide={(decision) => submitDecision(item.id, decision)} />
+```
+
+示例数据从外面传，不写成默认值。写成默认值后，哪一页漏传参数，用户就会看到假数据。
+
 ## 2. 按钮
 
 | 层级 | 数量 | 用在 |
 |---|---|---|
-| 主按钮，填充色 | 每个视图一个 | 这页最主要的动作。弹窗、侧面板各自可以有一个 |
+| 主按钮，填充色 | 每个视图至多一个 | 只读视图可以没有。弹窗、侧面板各自可以有一个 |
 | 次按钮，描边或浅底 | 一到两个 | 其他常用动作、取消 |
 | 文字按钮 | 不限，但要少 | 低频动作 |
 | 危险按钮 | 出现在确认步骤 | 删除、停用 |
@@ -161,7 +181,7 @@
 **上传**
 
 - 点选和拖入都支持。格式和大小上限先写出来，不等选错再说。
-- 每个文件各自显示进度、完成或失败。失败的能单独重试，不影响其他文件。
+- 每个文件各自显示进度和结果。确认失败的能单独重试，结果待确认的先查上传记录，不影响其他文件。
 - 不能用的文件说清是哪一个、为什么：“合同.pages 打不开，支持 PDF 和 Word”。
 
 **面包屑**：层级超过两层才需要。最后一项是当前页，不能点；手机上只留上一级。
@@ -182,4 +202,4 @@
 | 关闭 | 收起窗口，不改变内容 |
 
 ---
-来源：shadcn/ui `rules/composition`、`rules/forms`；Carbon 的 dialog、status indicator、data table、filtering、common actions、tooltip、date picker、pagination、tabs 页；GOV.UK Design System 的 radios、tag、tabs、pagination；PatternFly 的 bulk selection、status and severity；GitLab Pajamas affordance；Ant Design 按钮与列表；Ludi `b-end-design-system`（浮层宽度、筛选）；Jakub Krehel；interface-design；Emil Kowalski `fix-layout-shift`；Vibe Design Tips 002、009、016、017、020、025、026、032（思路，原文见 [索引](../../uxuidesign-research/references/vibe-tips.md)）。
+来源：shadcn/ui `rules/composition`、`rules/forms`；Carbon 的 dialog、status indicator、data table、filtering、common actions、tooltip、date picker、pagination、tabs 页；GOV.UK Design System 的 radios、tag、tabs、pagination；PatternFly 的 bulk selection、status and severity；GitLab Pajamas affordance；Ant Design 按钮与列表；Ludi `b-end-design-system`（浮层宽度、筛选）；Jakub Krehel；interface-design；Emil Kowalski `fix-layout-shift`；Mose（组件和页面的分工，思路）；Vibe Design Tips 002、009、016、017、020、025、026、032（思路，原文见 [索引](../../uxuidesign-research/references/vibe-tips.md)）。

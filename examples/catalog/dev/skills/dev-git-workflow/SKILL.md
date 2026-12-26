@@ -3,7 +3,7 @@ name: dev-git-workflow
 description: Use for non-trivial Git state such as branch strategy, worktrees, merge/rebase decisions, conflicts, reviewer-facing PR preparation, tags, and release notes. Do not trigger for a routine commit, push, or PR that needs no strategy decision.
 metadata:
   version: "0.5"
-  updated: "2026-07-26"
+  updated: "2026-07-28"
 ---
 
 # Git workflow

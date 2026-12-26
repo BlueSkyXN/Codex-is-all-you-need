@@ -1,0 +1,687 @@
+<!doctype html>
+<!-- 本地动效对照。四组示例共用一个可暂停的演示时钟，不读写外部数据。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>动效对照 · Design Next</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root {
+    --ink: #18252c; --muted: #586871; --line: #dbe2e5; --soft: #eef2f3;
+    --accent: #096b62; --bad: #b74829; --focus: #215fc4;
+    --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  }
+  body { margin: 0; color: var(--ink); background: #f6f8f8; font: 14px/1.55 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  button, select, input { color: inherit; font: inherit; margin: 0; cursor: pointer; accent-color: var(--accent); }
+  button, select { min-height: 38px; padding: 6px 14px; background: white; border: 1px solid #cbd4d8; border-radius: 8px; }
+  button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  h1, h2, h3, p, figure { margin: 0; }
+  svg.icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .wrap { width: min(1080px, 100% - 64px); margin-inline: auto; }
+  header { background: white; border-bottom: 1px solid var(--line); }
+  .mast, .row, .options, nav, .player, .speed, .switch, figcaption, .brand { display: flex; align-items: center; }
+  .mast, .row { justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .mast { padding: 20px 0 12px; }
+  .brand { gap: 11px; }
+  .mark { width: 34px; height: 34px; background: var(--accent); border-radius: 10px; }
+  h1 { font-size: 21px; letter-spacing: .02em; }
+  .brand span { border-left: 1px solid var(--line); padding-left: 12px; font-weight: 500; color: var(--muted); }
+  .switch { gap: 9px; padding-block: 8px; cursor: pointer; }
+  .switch input { appearance: none; position: relative; width: 34px; height: 20px; border-radius: 12px; background: #72808a; }
+  .switch input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: white; }
+  .switch input:checked { background: var(--accent); }
+  .switch input:checked::before { left: 17px; }
+  nav { gap: 32px; margin-bottom: -1px; }
+  nav a { display: flex; gap: 8px; align-items: center; padding: 12px 2px; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; }
+  nav a[aria-current] { color: var(--accent); border-color: currentColor; font-weight: 650; }
+  main { padding: 32px 0 48px; }
+  h2 { font-size: clamp(21px, 2.4vw, 27px); line-height: 1.4; font-weight: 650; }
+  .options { gap: 8px; flex-wrap: wrap; }
+  .options label { display: flex; align-items: center; gap: 8px; }
+  .options select { padding-right: 6px; border-color: #788891; }
+  #hint { color: var(--muted); margin-top: 7px; }
+  .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 18px; }
+  figure { --tone: var(--bad); display: flex; flex-direction: column; background: white; border: 1px solid var(--line); border-radius: 14px; }
+  #good { --tone: var(--accent); }
+  figcaption { gap: 12px; padding: 18px 22px; border-bottom: 1px solid #e7ebed; }
+  figcaption span { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--tone); }
+  figcaption strong { border-left: 1px solid var(--line); padding-left: 12px; font-size: 16px; font-weight: 600; }
+  .stage { padding: 24px; display: grid; align-content: center; min-height: 268px; flex: 1; }
+  .caption { border-top: 1px solid #e7ebed; padding: 14px 22px; color: var(--muted); }
+  .player { flex-wrap: wrap; gap: 14px; margin-top: 20px; padding: 12px 16px; background: white; border: 1px solid var(--line); border-radius: 12px; }
+  #play { min-width: 91px; color: white; background: var(--accent); border-color: transparent; font-weight: 600; }
+  #restart { border: 0; padding: 6px; min-width: 36px; }
+  #jump { white-space: nowrap; padding-inline: 10px; }
+  .timeline { display: flex; align-items: center; flex: 1; gap: 15px; }
+  #time { flex: 1; min-width: 80px; height: 32px; }
+  .readout { white-space: nowrap; font: 13px var(--mono); color: var(--muted); }
+  .readout b { display: inline-block; min-width: 4ch; text-align: right; color: var(--ink); font-weight: 600; }
+  .speed { gap: 3px; border-radius: 8px; background: var(--soft); padding: 3px; }
+  .speed label { position: relative; cursor: pointer; }
+  .speed input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; }
+  .speed span { display: block; font: 600 13px/32px var(--mono); text-align: center; min-width: 53px; border-radius: 6px; color: var(--muted); }
+  .speed input:checked + span { background: white; color: var(--ink); box-shadow: 0 1px 3px #142d391c; }
+  .speed input:focus-visible + span { outline: 3px solid var(--focus); }
+  .note { display: flex; align-items: flex-start; gap: 9px; color: var(--muted); margin-top: 18px; }
+  .note svg { margin-top: 2px; }
+  .sr { position: absolute; overflow: hidden; white-space: nowrap; width: 1px; height: 1px; clip-path: inset(50%); }
+  .meta, .axis { display: flex; align-items: baseline; justify-content: space-between; color: var(--muted); font-size: 13px; }
+  .meta b { font: 600 14px var(--mono); color: var(--tone); }
+  .rail { position: relative; container-type: inline-size; margin: 2px 20px 15px; height: 48px; cursor: grab; touch-action: pan-y; user-select: none; }
+  .rail:active { cursor: grabbing; }
+  .rail::before, .fill { position: absolute; content: ""; top: 21px; height: 6px; width: 100%; border-radius: 4px; background: #e1e7ea; }
+  .fill { background: var(--tone); transform-origin: left; }
+  .knob { position: absolute; left: 0; top: 5px; margin-left: -19px; width: 38px; height: 38px; display: grid; place-content: center; background: var(--tone); border: 3px solid white; border-radius: 50%; box-shadow: 0 1px 4px #12272838, 0 0 0 1px #11212f14; }
+  .knob::before { content: ""; position: absolute; inset: -6px; }
+  .knob::after { content: ""; width: 7px; height: 12px; border-inline: 2px solid white; }
+  .plot { display: block; width: 100%; height: 124px; margin-top: 6px; overflow: visible; }
+  .plot path, .plot line { vector-effect: non-scaling-stroke; }
+  .axis { font: 12px var(--mono); margin-top: 6px; }
+  .mock { margin-inline: auto; width: min(310px, 100%); }
+  .job { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  .job strong { display: block; font-size: 16px; }
+  .job small { color: var(--muted); font-size: 13px; }
+  .file { background: var(--soft); padding: 11px; display: grid; border-radius: 10px; }
+  .actions { display: flex; align-items: center; gap: 10px; margin-top: 20px; }
+  .action { height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; border: 1px solid #c9d2d5; border-radius: 7px; }
+  .primary { background: #20343e; color: white; border: 0; }
+  .primary[aria-disabled="true"] { cursor: default; }
+  #good .primary { position: relative; width: 8.8em; }
+  #good .primary svg { position: absolute; left: .6em; }
+  .message { margin-top: 12px; min-height: 44px; color: var(--muted); font-size: 13px; }
+  .message[data-state="error"] { color: #a1371a; }
+  .message[data-state="success"] { color: var(--accent); }
+  .meter { display: grid; margin-block: 12px 27px; }
+  .digits { grid-area: 1 / 1; display: flex; gap: 10px; align-items: baseline; }
+  .digits[aria-hidden] { visibility: hidden; }
+  .digits strong { font: 600 50px/1.2 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  .digits span { color: var(--muted); }
+  #good .digits strong { display: grid; justify-items: end; }
+  #good .digits strong::before { content: attr(data-widest); visibility: hidden; grid-area: 1 / 1; }
+  #good .value { grid-area: 1 / 1; }
+  .value { display: block; font-style: normal; }
+  .baseline { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--muted); }
+  .baseline b { color: var(--tone); font: 600 15px var(--mono); }
+  .results { padding: 0; margin: 8px 0 0; list-style: none; }
+  .results li { display: flex; gap: 9px; align-items: center; height: 41px; border-top: 1px solid #e3e9eb; }
+  .results small { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .results svg { color: #54707e; }
+  @media (hover: hover) {
+    button:not(.primary, #play):hover, select:hover { background: #f0f4f5; border-color: #70808a; }
+    .primary:not([aria-disabled="true"]):hover { background: #364f5b; }
+    nav a:hover { color: var(--ink); }
+    #play:hover { background: #07564e; }
+  }
+  @media (max-width: 860px) {
+    .wrap { width: calc(100% - 40px); }
+    .stage { padding: 18px; }
+    .panels { gap: 12px; }
+    .player { padding: 12px; gap: 8px; }
+    .timeline { order: 1; flex-basis: 100%; }
+    .speed { margin-left: auto; }
+    nav { justify-content: space-between; gap: 4px; }
+  }
+  @media (max-width: 680px) {
+    .wrap { width: calc(100% - 28px); }
+    .mast { padding: 6px 0 0; gap: 4px; }
+    .brand span, nav svg.icon { display: none; }
+    h1 { font-size: 18px; }
+    .brand { gap: 8px; }
+    .mark { width: 28px; height: 28px; border-radius: 8px; }
+    .switch, nav a { font-size: 13px; min-height: 44px; }
+    nav a { padding-block: 8px; }
+    main { padding: 14px 0 28px; }
+    .row { gap: 8px; }
+    .options { gap: 5px; }
+    #hint { font-size: 13px; }
+    button, select, .speed span { min-height: 44px; }
+    select { font-size: 16px; }
+    button, select { padding-inline: 8px; }
+    .speed span { line-height: 44px; min-width: 48px; }
+    #restart { min-width: 44px; }
+    .panels { grid-template-columns: minmax(0, 1fr); margin: 12px 0; }
+    figcaption { padding: 8px 14px; }
+    figcaption strong { font-size: 15px; }
+    .stage { padding: 10px 15px; min-height: 0; }
+    .caption { padding: 8px 14px; font-size: 13px; }
+    .rail { margin-bottom: 1px; }
+    .plot { height: 64px; margin-top: 2px; }
+    .axis { margin-top: 2px; }
+    .job { padding-bottom: 10px; }
+    .actions { margin-top: 12px; }
+    .message { min-height: 41px; }
+    .meter { margin-block: 4px 10px; }
+    .digits strong { font-size: 38px; }
+    .results li { height: 35px; }
+    .player { margin-top: 12px; padding: 5px 9px; gap: 0 8px; }
+    .action { min-height: 44px; }
+    #time { height: 36px; }
+    .readout { font-size: 12px; }
+  }
+  @media (max-width: 680px) and (min-height: 480px) {
+    html { scroll-padding-block-start: 112px; }
+    .player { position: sticky; top: 0; z-index: 1; }
+  }
+  @media (max-width: 460px) {
+    .wide { display: none; }
+    .options label { gap: 4px; }
+  }
+  @media (max-width: 380px) {
+    h2 { font-size: 19px; }
+    button, select { padding-inline: 6px; }
+    #play { min-width: 44px; }
+    #play span { position: absolute; clip-path: inset(50%); }
+    #jump { padding-inline: 6px; }
+    .player { column-gap: 4px; }
+    .options label:has(#damping) span { position: absolute; clip-path: inset(50%); }
+    .options label:has(#damping) { gap: 0; }
+    #damping { padding-inline: 2px; }
+  }
+  @media (forced-colors: active) {
+    .knob, .switch input, .speed input:checked + span { border: 2px solid ButtonText; }
+    .switch input::before, .rail::before { background: ButtonText; }
+    .plot path { stroke: CanvasText; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="mast">
+      <div class="brand">
+        <svg aria-hidden="true" class="mark" viewBox="0 0 36 36" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round">
+          <path d="M6 24C14 24 12 10 20 10S22 25 30 25" opacity=".45"/>
+          <path d="M6 24C17 24 17 10 28 10"/><circle cx="28" cy="10" r="2.5" fill="white" stroke="none"/>
+        </svg>
+        <h1>动效对照</h1><span lang="en">Design Next</span>
+      </div>
+      <label class="switch"><input type="checkbox" role="switch" id="reduce"><span id="reduction">减少动态效果</span></label>
+    </div>
+    <nav aria-label="选择动效示例">
+      <a href="#spring">中途反向</a><a href="#submit">提交反馈</a><a href="#count">数字进位</a><a href="#list">列表刷新</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <div class="row"><h2 id="title"></h2><div class="options" id="options"></div></div>
+  <p id="hint"></p>
+  <div class="player" role="group" aria-label="两边同步播放">
+    <button id="play"></button><button id="restart" aria-label="重新播放" title="重新播放"></button>
+    <button id="jump">看差异</button>
+    <div class="timeline">
+      <input type="range" id="time" min="0" step="1" value="0" aria-label="演示时间">
+      <span class="readout" aria-hidden="true"><b id="elapsed"></b> / <span id="duration"></span> ms</span>
+    </div>
+    <div class="speed" role="group" aria-label="播放速度">
+      <label><input name="speed" type="radio" value="1" checked><span>1×</span></label>
+      <label><input name="speed" type="radio" value="0.1"><span>0.1×</span></label>
+    </div>
+  </div>
+  <div class="panels">
+    <figure id="bad"><figcaption><span>反例</span><strong></strong></figcaption><div class="stage"></div><p class="caption"></p></figure>
+    <figure id="good"><figcaption><span>正例</span><strong></strong></figcaption><div class="stage"></div><p class="caption"></p></figure>
+  </div>
+  <div class="note"><span id="note"></span></div>
+  <p role="status" class="sr" id="status"></p>
+  <noscript>请在启用 JavaScript 的浏览器中打开这份本地示例。</noscript>
+</main>
+<script>
+'use strict';
+const $ = (selector, root = document) => root.querySelector(selector);
+const panels = [$('#bad'), $('#good')];
+const icons = {
+  spring: 'M3 17C10 17 7 7 13 7S15 17 21 17M3 20h18',
+  submit: 'M5 3h11l3 3v15H5zM8 12l3 3 5-6',
+  count: 'M10 4 6 20M18 4l-4 16M4 9h17M3 15h17',
+  list: 'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5',
+  bad: 'M5 5l14 14M5 19 19 5', good: 'm4 12 5 5L20 6',
+  play: 'M6 4l13 8-13 8z', pause: 'M8 5v14M16 5v14',
+  replay: 'M4 11a8 8 0 1 1 2 7M4 4v7h7',
+  note: 'M12 11v5M12 7.5v.2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',
+  wait: 'M20 12a8 8 0 1 1-8-8', file: 'M14 3H5v18h14V8zM14 3v6h5M9 13h6M9 17h4',
+};
+const icon = name => `<svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`;
+const clamp = x => Math.max(0, Math.min(1, x));
+const time = $('#time'), play = $('#play'), reduce = $('#reduce');
+const system = matchMedia('(prefers-reduced-motion: reduce)');
+const links = [...document.querySelectorAll('nav a')];
+for (const link of links) link.insertAdjacentHTML('afterbegin', icon(link.hash.slice(1)));
+for (const panel of panels) $('figcaption span', panel).insertAdjacentHTML('afterbegin', icon(panel.id));
+$('#restart').innerHTML = icon('replay');
+$('.note').insertAdjacentHTML('afterbegin', icon('note'));
+
+// 所有示例只按演示时间取画面。调速、来回定位和重播都不触发业务操作。
+let frame = 0, last = 0, position = 0, duration = 0, speed = 1, manualReduce = false;
+let render, dispose;
+function seek(ms) {
+  position = Math.min(duration, Math.max(0, ms));
+  const t = Math.round(position);
+  time.value = t;
+  time.setAttribute('aria-valuetext', `${t} 毫秒，共 ${duration} 毫秒`);
+  $('#elapsed').textContent = t;
+  render(t, reduce.checked);
+}
+function pause() {
+  cancelAnimationFrame(frame);
+  frame = 0;
+  play.innerHTML = icon('play') + `<span>${position > 0 && position < duration ? '继续' : '播放'}</span>`;
+}
+function tick(now) {
+  seek(position + Math.max(0, now - last) * speed);
+  last = now;
+  if (position >= duration) pause();
+  else frame = requestAnimationFrame(tick);
+}
+function start(from = 0) {
+  cancelAnimationFrame(frame);
+  seek(from);
+  last = performance.now();
+  play.innerHTML = icon('pause') + '<span>暂停</span>';
+  frame = requestAnimationFrame(tick);
+}
+function configure(length, highlight, draw, at = 0) {
+  duration = length;
+  time.max = duration;
+  $('#duration').textContent = duration;
+  $('#jump').title = `暂停在 ${highlight} 毫秒`;
+  $('#jump').onclick = () => { seek(highlight); pause(); };
+  render = draw;
+  seek(at);
+  pause();
+}
+play.onclick = () => frame ? pause() : start(position >= duration ? 0 : position);
+$('#restart').onclick = () => start();
+time.oninput = () => { seek(Number(time.value)); pause(); };
+for (const radio of document.querySelectorAll('[name="speed"]')) {
+  radio.onchange = () => { speed = Number(radio.value); last = performance.now(); };
+}
+function applyPreference() {
+  reduce.disabled = system.matches;
+  reduce.checked = system.matches || manualReduce;
+  $('#reduction').textContent = system.matches ? '减少动态效果（系统）' : '减少动态效果';
+  if (render) seek(position);
+}
+reduce.onchange = () => { manualReduce = reduce.checked; applyPreference(); };
+system.addEventListener('change', applyPreference);
+applyPreference();
+
+function describe(title, hint, controls, examples, content, note) {
+  $('#title').textContent = title;
+  $('#hint').textContent = hint;
+  $('#options').innerHTML = controls;
+  $('#note').textContent = note;
+  panels.forEach((panel, i) => {
+    $('strong', panel).textContent = examples[i][0];
+    $('.caption', panel).textContent = examples[i][1];
+    $('.stage', panel).innerHTML = content;
+  });
+}
+function announce(text) {
+  if ($('#status').textContent !== text) $('#status').textContent = text;
+}
+
+// 轨道长度归一为 1。从上一次输入时的位置和速度求本帧，时间单位为秒。
+// m = 1，k = 400。阻尼为 40 时取临界解，为 30 时取欠阻尼解。
+function sample({ x, v, target, at }, ms, damping) {
+  const t = (ms - at) / 1000;
+  const a = damping / 2, w = Math.sqrt(400 - a * a), d = x - target;
+  const s = w ? Math.sin(w * t) / w : t;
+  const c = Math.cos(w * t), decay = Math.exp(-a * t);
+  return {
+    x: target + decay * (d * c + (v + a * d) * s),
+    v: decay * (v * c - (a * v + 400 * d) * s),
+  };
+}
+function spring() {
+  describe('滑块中途反向，怎么接上？',
+    '播放预设折返，或拖动任一滑块，松手后再反向。两边响应同一组操作。',
+    `<label><span>阻尼</span><select id="damping"><option value="40">40 · 临界</option><option value="30">30 · 轻弹</option></select></label>
+     <button id="reverse"><span><span class="wide">立即</span>反向</span></button><button id="burst">连切 5 次</button><button id="preset"><span><span class="wide">预设</span>折返</span></button>`,
+    [['从上个终点重播', '先跳到上个目标，折返处多了一段竖线。'],
+     ['接着当前位置和速度走', '只改变目标，滑块先减速再折返。']],
+    `<div class="meta">滑块位置<b class="percent"></b></div>
+     <div class="rail" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100">
+       <div class="fill"></div><div class="knob"></div>
+     </div>
+     <svg class="plot" viewBox="0 0 440 128" preserveAspectRatio="none" aria-hidden="true">
+       <path d="M0 12H440M0 64H440M0 116H440M110 0V128M220 0V128M330 0V128" fill="none" stroke="#dfe6e8" stroke-dasharray="3 4"/>
+       <path class="area" fill="var(--tone)" fill-opacity=".075"/>
+       <path class="curve" fill="none" stroke="var(--tone)" stroke-linejoin="round" stroke-width="2.5"/>
+       <line class="cursor" y1="0" y2="128" stroke="#72828a" stroke-dasharray="3 3"/>
+       <path class="point" stroke="var(--tone)" stroke-linecap="round" stroke-width="9"/>
+     </svg>
+     <div class="axis" aria-hidden="true"><span>0 ms</span><span class="end"></span></div>`,
+    '横轴是时间，纵轴是弹簧位置。选 0.1× 后播放，拖动时间轴看转向那一帧。滑块支持方向键，手动拖动后从松手处回放。');
+  const rails = panels.map(panel => $('.rail', panel));
+  let initial, commands, paths, drag = null;
+  const y = x => 116 - x * 104;
+  function place(i, x) {
+    const rail = rails[i], value = Math.round(clamp(x) * 100);
+    $('.fill', rail).style.transform = `scaleX(${clamp(x)})`;
+    $('.knob', rail).style.transform = `translateX(${100 * clamp(x)}cqw)`;
+    rail.setAttribute('aria-valuenow', value);
+    $('.percent', panels[i]).textContent = `${value}%`;
+  }
+  function plan(origin, events, at = 0) {
+    cancelDrag();
+    initial = origin;
+    commands = events;
+    const damping = Number($('#damping').value);
+    const total = events.at(-1).at + 500;
+    paths = panels.map((panel, i) => {
+      const segments = [];
+      for (const event of events) {
+        const prev = segments.at(-1);
+        // 反例故意丢掉中途位置和速度。正例接续切换前一瞬的运动。
+        const state = i ? (prev ? sample(prev, event.at, damping) : origin) : { x: prev?.target ?? origin.x, v: 0 };
+        segments.push({ ...state, ...event });
+      }
+      const stateAt = t => {
+        const current = segments.findLast(s => s.at <= t);
+        return { ...sample(current, t, damping), target: current.target };
+      };
+      let curve = '';
+      const samples = new Set([0, total]);
+      for (let t = 0; t < total; t += Math.ceil(total / 320)) samples.add(t);
+      for (const { at } of events) {
+        if (at) samples.add(at - .01);
+        samples.add(at);
+      }
+      for (const t of [...samples].sort((a, b) => a - b)) {
+        curve += `${t ? 'L' : 'M'}${(440 * t / total).toFixed(2)} ${y(stateAt(t).x).toFixed(2)}`;
+      }
+      $('.curve', panel).setAttribute('d', curve);
+      $('.area', panel).setAttribute('d', curve + 'V116H0Z');
+      $('.end', panel).textContent = `${total} ms`;
+      return stateAt;
+    });
+    const turn = events[1]?.at;
+    $('#bad .caption').textContent = turn ? '先跳到上个目标，折返处多了一段竖线。' : '松手后从零速度起步。试试快速甩动或中途反向。';
+    $('#good .caption').textContent = turn ? '只改变目标，滑块先减速再折返。' : '接住松手的速度。静止后松手，两边表现相同。';
+    configure(total, turn ?? 50, (t, reduced) => {
+      paths.forEach((read, i) => {
+        const state = read(t);
+        if (!drag) place(i, !t ? origin.x : (reduced || t === total) ? state.target : state.x);
+        const dot = $('.point', panels[i]), line = $('.cursor', panels[i]);
+        dot.style.display = line.style.display = reduced ? 'none' : '';
+        dot.setAttribute('d', `M${440 * t / total} ${y(state.x)}h.01`);
+        line.setAttribute('x1', 440 * t / total);
+        line.setAttribute('x2', 440 * t / total);
+      });
+    }, at);
+  }
+  const preset = () => plan({ x: 0, v: 0 }, [{ at: 0, target: 1 }, { at: 90, target: 0 }]);
+  $('#preset').onclick = () => { preset(); start(); };
+  $('#burst').onclick = () => {
+    plan({ x: 0, v: 0 }, Array.from({ length: 5 }, (_, i) => ({ at: 85 * i, target: 1 - i % 2 })));
+    start();
+  };
+  $('#reverse').onclick = () => {
+    const t = Math.round(position);
+    const state = paths[1](t);
+    if (!t || t === duration) {
+      const from = t === 0 ? initial.x : state.target;
+      plan({ x: from, v: 0 }, [{ at: 0, target: Number(from < .5) }]);
+    } else {
+      plan(initial, [...commands.filter(e => e.at < t), { at: t, target: 1 - state.target }], t);
+    }
+    start(position);
+  };
+  $('#damping').onchange = () => plan(initial, commands, Math.round(position));
+  preset();
+
+  function cancelDrag() {
+    if (!drag) return;
+    const { rail, id } = drag;
+    drag = null;
+    if (rail.hasPointerCapture(id)) rail.releasePointerCapture(id);
+    seek(position);
+  }
+  function onKey(event) {
+    if (event.key === 'Escape') cancelDrag();
+  }
+  window.addEventListener('blur', cancelDrag);
+  window.addEventListener('keydown', onKey);
+  dispose = () => {
+    cancelDrag();
+    window.removeEventListener('blur', cancelDrag);
+    window.removeEventListener('keydown', onKey);
+  };
+  rails.forEach((rail, i) => {
+    rail.setAttribute('aria-label', (i ? '正例' : '反例') + '滑块');
+    rail.onkeydown = event => {
+      if (!['ArrowLeft', 'ArrowDown', 'Home', 'ArrowRight', 'ArrowUp', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      cancelDrag();
+      const target = Number(['ArrowRight', 'ArrowUp', 'End'].includes(event.key));
+      plan({ x: 1 - target, v: 0 }, [{ at: 0, target }], 500);
+    };
+    rail.onpointerdown = event => {
+      if (drag || !event.isPrimary || event.button !== 0) return;
+      pause();
+      const rect = rail.getBoundingClientRect();
+      const handle = $('.knob', rail).getBoundingClientRect();
+      const center = event.target.closest('.knob') ? handle.left + handle.width / 2 : event.clientX;
+      const x = (center - rect.left) / rect.width;
+      drag = { id: event.pointerId, rail, x: clamp(x), offset: event.clientX - clamp(x) * rect.width, width: rect.width, stamp: event.timeStamp, v: 0 };
+      rail.setPointerCapture(event.pointerId);
+      place(0, drag.x); place(1, drag.x);
+    };
+    rail.onpointermove = event => {
+      if (drag?.id !== event.pointerId) return;
+      const x = clamp((event.clientX - drag.offset) / drag.width);
+      const dt = event.timeStamp - drag.stamp;
+      if (dt > 0) drag.v = Math.max(-3, Math.min(3, (x - drag.x) * 1000 / dt));
+      drag.x = x;
+      drag.stamp = event.timeStamp;
+      place(0, x); place(1, x);
+    };
+    rail.onpointerup = event => {
+      if (drag?.id !== event.pointerId) return;
+      const { x, v, stamp } = drag;
+      drag = null;
+      const velocity = event.timeStamp - stamp > 70 ? 0 : v;
+      const target = Number(x + velocity * .08 >= .5);
+      plan({ x, v: velocity }, [{ at: 0, target }]);
+      start();
+    };
+    rail.onlostpointercapture = rail.onpointercancel = event => {
+      if (drag?.id === event.pointerId) cancelDrag();
+    };
+  });
+}
+
+function submit() {
+  describe('回执没到，能显示“已指派”吗？',
+    '选择模拟结果，点任一侧的“指派”。观察重置按钮的位置，再试正例给出的下一步。',
+    `<label>模拟结果<select id="outcome"><option value="success">已生效</option><option value="error">明确失败</option>
+     <option value="unknown">结果未知</option><option value="stale">已生效，刷新失败</option></select></label>`,
+    [['照着时间报成功', '图标挤动了重置按钮。动画一结束就打勾，连失败也显示成成功。'],
+     ['留好位置，按回执反馈', '提交时不挤动旁边的按钮。结果未确认时先核对原操作，避免重复指派。']],
+    `<div class="mock">
+       <div class="job"><div class="file">${icon('file')}</div><div><strong>冷却泵压力异常</strong><small>指派给周宁</small></div></div>
+       <div class="actions"><button class="action primary"></button><button class="action reset">重置</button></div>
+       <p class="message"></p>
+     </div>`,
+    '两边共用本地模拟数据。100 ms 时提交，400 ms 时出现进度图标，900 ms 时得到结果。重置和重播只影响演示。');
+  const results = {
+    success: ['已指派', '已指派给周宁。', 'success'],
+    error: ['重新指派', '未能指派，已保留填写内容。', 'error'],
+    unknown: ['核对结果', '还没确认指派结果，请核对原记录。', 'unknown'],
+    stale: ['刷新列表', '已指派给周宁，列表未刷新。', 'stale'],
+  };
+  const followUp = {
+    error: ['正在重新提交…', '再次提交成功，已指派给周宁。'],
+    unknown: ['正在核对原记录…', '原指派已生效，无需再次提交。'],
+    stale: ['正在读取列表…', '列表已刷新，负责人为周宁。'],
+  };
+  const outcome = $('#outcome');
+  function load(nextAt = null) {
+    const result = results[outcome.value], next = followUp[outcome.value];
+    // 用户选择补救操作后，将其记入同一条时间轴。倒放不会触发第二次提交。
+    configure(nextAt === null ? 1400 : nextAt + 1300, nextAt === null ? 750 : nextAt + 350, (t, reduced) => {
+      const checking = nextAt !== null && t >= nextAt;
+      let actual;
+      if (checking) {
+        actual = t < nextAt + 800 ? [result[0], next[0], 'pending'] : ['已指派', next[1], 'success'];
+      } else if (t < 100) actual = ['指派', '等待提交', 'idle'];
+      else if (t < 900) actual = ['指派', '正在提交…', 'pending'];
+      else actual = result;
+      panels.forEach((panel, i) => {
+        const [label, message, state] = !i && t >= 700 ? results.success : actual;
+        const age = t - (checking && i ? nextAt : 100);
+        const busy = state === 'pending' && age >= 300;
+        const mark = busy ? 'wait' : state === 'success' ? 'good' : '';
+        const primary = $('.primary', panel);
+        const disabled = state === 'pending' || state === 'success';
+        if (primary.dataset.state !== state + mark + label) {
+          primary.dataset.state = state + mark + label;
+          primary.setAttribute('aria-disabled', String(disabled));
+          primary.innerHTML = (mark ? icon(mark) : '') + label;
+        }
+        const svg = $('svg', primary);
+        if (busy) svg.style.transform = reduced ? 'none' : `rotate(${(age - 300) * .6}deg)`;
+        if (mark === 'good' && i) {
+          const path = $('path', svg);
+          path.setAttribute('pathLength', '1');
+          path.style.strokeDasharray = '1';
+          path.style.strokeDashoffset = reduced ? 0 : 1 - clamp((t - (checking ? nextAt + 800 : 900)) / 160);
+        }
+        const text = $('.message', panel);
+        if (text.textContent !== message) text.textContent = message;
+        text.dataset.state = state;
+      });
+      announce(actual[1]);
+    }, nextAt ?? 0);
+  }
+  for (const panel of panels) {
+    $('.reset', panel).onclick = () => load();
+    $('.primary', panel).onclick = event => {
+      if (event.currentTarget.getAttribute('aria-disabled') === 'true') return;
+      if (Math.round(position) < 100) { load(); start(100); }
+      else { load(Math.round(position)); start(position); }
+    };
+  }
+  outcome.onchange = () => load();
+  load();
+}
+
+function count() {
+  const digits = `<strong><i class="value"></i></strong><span class="unit">项</span>`;
+  describe('数字进位，单位也跟着动？',
+    '从相同的数量开始，比较“项”字相对初始位置的偏移。',
+    `<label>起始值<select id="amount"><option>9</option><option selected>99</option><option>999</option></select></label>
+     <button id="add">加 1</button><button id="many">连加 5 次</button>`,
+    [['数字撑开容器', '即便数字等宽，新增的一位和千位分隔符也会挤动单位。'],
+     ['预留宽度，靠右对齐', '按格式化后的最宽值留位，保持单位和旁边的点击目标稳定。']],
+    `<div class="mock"><span>待处理异常</span>
+       <div class="meter"><div class="digits">${digits}</div><div class="digits" aria-hidden="true">${digits}</div></div>
+       <div class="baseline">单位偏移 <b></b></div></div>`,
+    '每次从所选起始值演示。短时间内连续更新，直接显示最新结果；首次打开也无需从零数起。');
+  const format = n => n.toLocaleString('zh-CN');
+  // 在同一排版下保留起始值的占位。切换屏宽或字体后仍与当前字号的起点比较。
+  const fields = panels.map(panel => ({
+    value: $('.value', panel), origin: $('[aria-hidden] .value', panel),
+    unit: $('.unit', panel), startUnit: $('[aria-hidden] .unit', panel), delta: $('.baseline b', panel),
+  }));
+  function measureOffset() {
+    for (const { unit, startUnit, delta } of fields) {
+      const offset = Math.round(unit.getBoundingClientRect().left - startUnit.getBoundingClientRect().left);
+      delta.textContent = `${offset > 0 ? '+' : ''}${offset} px`;
+    }
+  }
+  const observer = new ResizeObserver(measureOffset);
+  for (const { value, origin } of fields) {
+    observer.observe(value.parentElement);
+    observer.observe(origin.parentElement);
+  }
+  dispose = () => observer.disconnect();
+  function load(steps) {
+    const from = Number($('#amount').value);
+    for (const { value, origin } of fields) {
+      origin.textContent = format(from);
+      value.parentElement.dataset.widest = origin.parentElement.dataset.widest = format(from + steps);
+    }
+    let previous;
+    configure(640 + (steps - 1) * 100, 140, (t, reduced) => {
+      const step = Math.min(steps, Math.floor(t / 100));
+      fields.forEach(({ value }, i) => {
+        if (step !== previous) value.textContent = format(from + step);
+        const p = reduced || step === 0 || (i && steps > 1) ? 1 : clamp((t - step * 100) / (i ? 160 : 280));
+        value.style.transform = `translateY(${(1 - p) ** 3 * (i ? 6 : 14)}px)`;
+      });
+      if (step !== previous) measureOffset();
+      previous = step;
+      if (step === steps || !step) announce(`待处理异常 ${format(from + step)} 项`);
+    });
+  }
+  $('#amount').onchange = () => load(1);
+  $('#add').onclick = () => { load(1); start(); };
+  $('#many').onclick = () => { load(5); start(); };
+  load(1);
+}
+
+function list() {
+  describe('切换筛选后，该保留哪批结果？',
+    '观察最后一行何时可读。选“连续筛选”时，先查泵组再查风机，泵组的结果最后才到。',
+    `<label>请求顺序<select id="requests"><option value="single">筛选一次</option><option value="race">连续筛选</option></select></label>`,
+    [['逐行飞入，来一批换一批', '末行出现得晚，旧响应还会覆盖新结果。'],
+     ['整批更新，核对当前条件', '结果到齐就能看，过期响应不再更新列表。']],
+    `<div class="mock"><div class="meta"><strong class="query"></strong><span class="source"></span></div>
+       <ul class="results">${'<li></li>'.repeat(4)}</ul></div>`,
+    '用键盘快速切换筛选时，直接更新选中项。数据按当前请求整体替换，保留阅读位置。');
+  function load() {
+    const race = $('#requests').value === 'race';
+    configure(race ? 1650 : 1150, race ? 1300 : 550, (t, reduced) => {
+      const initial = t < 80;
+      const query = initial ? '全部' : race && t < 180 ? '泵组' : '风机';
+      panels.forEach((panel, i) => {
+        const stale = !i && race && t >= 900;
+        const since = t - (stale ? 900 : 400);
+        const data = initial ? '全部' : stale ? '泵组' : '风机';
+        const waiting = !initial && since < 0;
+        $('.query', panel).textContent = `筛选 · ${query}`;
+        $('.source', panel).textContent = waiting ? '读取中…' : initial ? '最近 4 条' : `${data} · 4 条`;
+        const rows = $('.results', panel);
+        if (rows.dataset.source !== data) {
+          rows.dataset.source = data;
+          [...rows.children].forEach((li, n) => {
+            const name = initial ? ['泵组 01', '风机 01', '泵组 02', '风机 02'][n] : `${data} 0${n + 1}`;
+            li.innerHTML = `${icon('file')}${name}<small>${name.endsWith('01') || name.endsWith('04') ? '待检查' : '正常'}</small>`;
+          });
+        }
+        rows.style.visibility = waiting ? 'hidden' : 'visible';
+        [...rows.children].forEach((li, n) => {
+          const p = initial || reduced || i ? 1 : clamp((since - n * 115) / 260);
+          li.style.opacity = p;
+          li.style.transform = `translateY(${16 * (1 - p) ** 2}px)`;
+        });
+      });
+      announce(initial ? '最近 4 条记录' : t < 400 ? `正在读取${query}` : '当前结果为风机，共 4 条');
+    });
+  }
+  $('#requests').onchange = load;
+  load();
+}
+
+function openExample() {
+  const link = links.find(item => item.hash === location.hash) || links[0];
+  pause();
+  dispose?.();
+  dispose = null;
+  for (const item of links) {
+    if (item === link) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  }
+  document.title = `${link.textContent} · 动效对照`;
+  $('#status').textContent = '';
+  ({ spring, submit, count, list })[link.hash.slice(1)]();
+}
+window.addEventListener('hashchange', openExample);
+openExample();
+</script>
+</body>
+</html>

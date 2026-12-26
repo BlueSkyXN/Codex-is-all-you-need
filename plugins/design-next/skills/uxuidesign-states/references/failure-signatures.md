@@ -17,6 +17,11 @@
 | 带图标的文字比同一行其他字高 1 到 2px | `inline-flex` 的基线取第一个子元素，也就是图标的底边 | 去掉 `inline-flex`，图标写 `vertical-align: -2px`；或整行都用弹性布局居中 |
 | 最后一行被拦腰切断 | 固定高度，没有滚动提示 | 露出滚动条或加渐隐 |
 | 普通单词从中间断开 | `word-break: break-all` | 换成 `overflow-wrap: anywhere` |
+| “元”“台”单独掉到下一行 | 浏览器允许在数字和汉字单位之间换行 | 数字和单位一起包进 `white-space: nowrap`，见 [typography.md](../../uxuidesign-review/references/typography.md) 第 4 节 |
+| 标题把一个词或型号拆成两行 | 浏览器不认得中文的词；`text-wrap: balance` 只管拉齐 | 型号加 `nowrap`，固定标题用 `keep-all` 加 `<wbr>` |
+| 换到 Windows，加粗的字看不出加粗 | 微软雅黑没有 500，显示成常规 | 中文强调用 600 |
+| 粗体发糊，斜体像被推歪 | 只加载了常规体，浏览器硬做的 | 加载对应的字体文件；中文不用斜体 |
+| 一个名字里有个字粗细不同 | 字体子集里没有这个字 | 用户能输入的内容不用子集字体 |
 | 头像缩写是乱码或取错字 | 按字符下标截取 | 用 `Intl.Segmenter` 取完整字符，取不到就用图标 |
 | 缺字段的地方留着孤零零的“—”或分隔符 | 不管有没有值都渲染 | 没有值时整行不显示 |
 | “1 members”、`undefined`、`NaN`、一长串小数 | 原样输出 | 格式化，判空，英文处理单复数 |
@@ -89,4 +94,4 @@
 | 换个宽度，居中变成左对齐 | 内容里没有原因 |
 
 ---
-来源：Emil Kowalski `break-ui`、`fix-layout-shift`；Jakub Krehel `viewport-audit`、`break`；Impeccable `harden`；Vibe Design Tips 028（思路）。
+来源：Emil Kowalski `break-ui`、`fix-layout-shift`；Matthew Blode `typography-audit`；Jakub Krehel `viewport-audit`、`break`；Impeccable `harden`；Vibe Design Tips 028（思路）。

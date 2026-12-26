@@ -1,0 +1,6 @@
+interface:
+  display_name: "Computer Use On Demand"
+  short_description: "Configure, verify, or troubleshoot the on-demand macOS Computer Use MCP bridge."
+  default_prompt: "Use $computer-use-on-demand to check, configure, verify, or troubleshoot the on-demand macOS Computer Use MCP bridge for ZCode or Antigravity CLI."
+policy:
+  allow_implicit_invocation: true

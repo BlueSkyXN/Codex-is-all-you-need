@@ -47,6 +47,7 @@ the full contributor record.
   adopted as a baseline, or consumed externally and a new substantive change
   starts.
 - Two-component versions are strings, not decimal numbers.
+- To correct a date without changing behavior, keep the version and use the last substantive commit date verified in the base history. Apply the same correction to the catalog mirror.
 - `updated` is a quoted `YYYY-MM-DD` string derived from the Git committer date
   of the latest substantive state. For an uncommitted current substantive
   fingerprint, use the current calendar date; commit it before treating that
@@ -58,6 +59,7 @@ the full contributor record.
 - 同一未发布修改批次只升版一次；同一任务、同一 PR、连续 review 和多个 commit 在发布或成为正式基线前都属于一个实质状态。
 - 禁止因短时间发生多次编辑就叠加版本号。只有前一状态已发布、成为正式基线或被外部消费后，新的实质变化才开始下一次升版。
 - 两段式版本是字符串序列，不是十进制数。
+- 只纠正历史日期时保留版本号，日期必须能由基线中的最后一次实质修改提交证明，catalog 镜像同步更正。
 - `updated` 是带引号的 `YYYY-MM-DD` 字符串，取最后一个实质状态对应的
   Git committer date；若当前实质 fingerprint 尚未提交，则使用当天日期，并在
   提交后才将该日期视为历史证据。
@@ -122,6 +124,7 @@ python3 scripts/check_skill_metadata.py audit --history-ref HEAD
 python3 scripts/check_skill_metadata.py backfill --history-ref HEAD
 python3 scripts/check_skill_metadata.py backfill --history-ref HEAD --apply
 python3 scripts/check_skill_metadata.py check --base-ref origin/main
+python3 scripts/check_skill_metadata.py check --base-ref <before-push> --pr-head <original-pr-head>
 ```
 
 `audit` and the default `backfill` mode are read-only. `backfill --apply` is the
@@ -143,10 +146,7 @@ These commands intentionally have two different evidence models:
   proxy: they must not claim to infer that separate commits belonged to one PR
   or one unpublished delivery batch.
 
-The CLI deliberately does not add release or baseline flags. Choose
-`check --base-ref` when validating the current delivery boundary; use
-`audit`/`backfill` only to inspect or repair metadata from the available commit
-history.
+On a push to main, compare against the commit before the push. For a squash, CI looks up the merged PR by its exact merge SHA. `--pr-head` supplies the original date evidence only for skill directories identical in the PR and the merged tree. Changed directories and pushes with no associated PR use the current history. Version steps and mirror checks always use the selected base and the current checkout.
 
 `audit` 和默认的 `backfill` 都是只读模式。只有 `backfill --apply` 会写入
 `SKILL.md`，且只补齐缺失或非法的元信息，不会重置已经合法的独立版本。
@@ -164,6 +164,4 @@ history.
   边界时，这只能是 committed-history proxy；它们不能声称推断出多个 commit 属于
   同一个 PR 或同一个未发布交付批次。
 
-CLI 刻意不新增 release 或 baseline flag。验证当前交付边界时使用
-`check --base-ref`；只在根据可用 commit history 检查或补齐 metadata 时使用
-`audit` / `backfill`。
+主线 CI 以推送前的提交为基线。Squash 合并可能改写提交日期，CI 按合并 SHA 查找已合并 PR，由 `--pr-head` 提供原始提交历史。只有整个 Skill 目录与合并结果一致时才能沿用原日期。目录有差异或找不到对应 PR 时，仍按当前提交历史严格检查。版本递增和镜像检查始终使用选定的基线与当前工作区。

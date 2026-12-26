@@ -1,0 +1,144 @@
+// Run the shipped functions and documentation snippets in disposable Chromium contexts.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { runInThisContext } = require('node:vm');
+const { chromium } = require('playwright-core');
+
+const skills = join(__dirname, '../plugins/design-next/skills');
+const read = file => readFileSync(file, 'utf8');
+const load = file => runInThisContext('(' + read(file) + ')', { filename: file });
+const measure = load(join(skills, 'uxuidesign-review/scripts/measure.js'));
+const origin = 'http://127.0.0.1:19165';
+let browser;
+before(async () => {
+  browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+});
+after(async () => { await browser?.close(); });
+
+async function fixture(t, name, html) {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  t.after(() => context.close());
+  context.setDefaultTimeout(5000);
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin && url.pathname === '/' + name) {
+      return route.fulfill({ contentType: 'text/html;charset=utf-8', body: html });
+    }
+    return route.abort();
+  });
+  return context.newPage();
+}
+
+test('passive measurement, focus order, hidden fields and interrupted cleanup', async t => {
+  const page = await fixture(t, 'empty', '');
+  await load(join(__dirname, 'design_next_measure.js'))(page, measure);
+});
+
+test('retry, read back the submitted fields and leave other records alone', async t => {
+  const page = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));
+  const url = origin + '/list-page.html';
+  const records = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('rows')));
+  const fields = async () => Promise.all(['who', 'due', 'note'].map(key => page.locator('#' + key).inputValue()));
+  for (const value of ['-1', '1.5', 'Infinity']) {
+    await page.goto(url + '?page=' + value);
+    assert.match(await page.locator('.foot').innerText(), /^第 1 到 20 条/);
+  }
+  await page.goto(url + '?state=savefail');
+  const first = page.locator('[data-id]').first();
+  const id = Number(await first.getAttribute('data-id'));
+  await first.click();
+  await page.fill('#due', '2027-01-19');
+  await page.click('#cancel');
+  await page.click('#stay');
+  await page.selectOption('#who', { label: '李伟' });
+  await page.fill('#note', '核对传感器 <1>');
+  const submitted = await fields();
+  await page.click('#ok');
+  await page.locator('#failed').waitFor();
+  assert.deepEqual(await fields(), submitted);
+  assert.equal(await records(), null);
+
+  // Change the form after dispatch even though editing is disabled.
+  await page.evaluate(() => {
+    document.querySelector('#form').requestSubmit();
+    const who = document.querySelector('#who');
+    if (!who.disabled) throw Error('提交期间仍可编辑责任人');
+    who.value = '张敏';
+  });
+  await page.locator('#toast').waitFor();
+  await page.reload();
+  const saved = await records();
+  assert.deepEqual(saved.filter(row => row.id <= 1046 && row.owner).map(row => row.id), [id]);
+  await page.locator('a[href="?tab=doing"]').click();
+  await page.locator('[data-details="' + id + '"]').click();
+  assert.deepEqual(await page.locator('#details dd').allTextContents(), submitted);
+  await page.locator('#details button').click();
+  await page.locator('a[href="?tab=todo"]').click();
+  await page.locator('#head').check();
+  await page.click('#all');
+  await page.click('#assign');
+  await page.selectOption('#who', { label: '张敏' });
+  await page.fill('#note', '批量处理');
+  await page.click('#ok');
+  await page.locator('#toast').waitFor();
+  assert.equal((await records()).filter(row => row.note === '批量处理' && row.due && row.owner === '张敏').length, 46);
+  await page.locator('#toast button').click();
+  assert.deepEqual(await records(), saved);
+  for (const width of [320, 390, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    // With a stable scrollbar gutter, scrollWidth can be smaller than clientWidth.
+    // Check the actual horizontal scroll range of this left-to-right page.
+    const overflow = await page.evaluate(() => {
+      const root = document.documentElement;
+      root.scrollLeft = root.scrollWidth;
+      return root.scrollLeft;
+    });
+    assert.equal(overflow, 0, 'horizontal overflow at ' + width + 'px');
+  }
+});
+
+for (const [file, pattern, path] of [
+  ['uxuidesign-states/references/worst-case-data.md', '**/api/orders*', '/api/orders?limit=10'],
+  ['uxuidesign-review/references/fonts.md', /\.woff2?(\?|$)/, '/brand.woff2'],
+]) {
+  test(file + ' restores previous handlers, including on failure', async t => {
+    const snippet = read(join(skills, file)).split('```js\n').map(block => block.split('\n```')[0])
+      .find(block => block.includes('await page.route('));
+    const run = runInThisContext('(' + snippet + ')', { filename: file });
+    const page = await fixture(t, 'probe', '<body><div role="alert">失败</div></body>');
+    await page.route(pattern, route => route.fulfill({ body: 'existing mock' }));
+    await page.goto(origin + '/probe');
+    const request = method => page.evaluate(async ([path, method]) => {
+      try {
+        const response = await fetch(path, { method });
+        return [response.status, await response.text()];
+      } catch { return 'blocked'; }
+    }, [path, method]);
+    for (const interrupt of [false, true]) {
+      const probe = new Proxy(page, {
+        get(target, key) {
+          if (key === 'screenshot') return async () => {
+            if (path.startsWith('/api/')) {
+              assert.deepEqual(await request('GET'), [500, '{}']);
+              assert.deepEqual(await request('POST'), [200, 'existing mock']);
+            } else assert.equal(await request('GET'), 'blocked');
+            if (interrupt) throw Error('interrupted');
+            return 'checked';
+          };
+          return target[key].bind(target);
+        },
+      });
+      if (interrupt) await assert.rejects(run(probe), /interrupted/);
+      else assert.equal(await run(probe), 'checked');
+      assert.deepEqual(await request('GET'), [200, 'existing mock']);
+    }
+  });
+}
+
+test('motion lab replays transitions, submission, count and stale responses', async t => {
+  const page = await fixture(t, 'motion-lab.html', read(join(skills, 'uxuidesign-motion/assets/motion-lab.html')));
+  await page.goto(origin + '/motion-lab.html');
+  await load(join(__dirname, 'design_next_motion.js'))(page);
+});

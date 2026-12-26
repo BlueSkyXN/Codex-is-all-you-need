@@ -526,8 +526,19 @@ def show_at(repo: Path, ref: str, path: PurePosixPath) -> str | None:
     return result.stdout if result.returncode == 0 else None
 
 
-def check(repo: Path, base_ref: str) -> dict[str, Any]:
+def check(repo: Path, base_ref: str, *, pr_head: str | None = None) -> dict[str, Any]:
     git(repo, "rev-parse", "--verify", base_ref)
+    if pr_head:
+        pr_head = git(repo, "rev-parse", "--verify", "--end-of-options", f"{pr_head}^{{commit}}").strip()
+
+    def substantive_date(skill: Skill) -> str:
+        # A squash rewrites committer dates. Only use the original PR history
+        # for a skill whose complete committed directory survived unchanged.
+        history = "HEAD"
+        if pr_head and not git(repo, "diff", "--name-only", pr_head, "HEAD", "--", str(skill.directory)):
+            history = pr_head
+        return history_plan(repo, history, skill)[1]
+
     skills = discover_public_skills(repo)
     errors: list[str] = []
     records: list[dict[str, Any]] = []
@@ -545,27 +556,36 @@ def check(repo: Path, base_ref: str) -> dict[str, Any]:
                 errors.append(
                     f"{skill.path}: new canonical skill must use metadata.version '0.1'"
                 )
-            expected_updated = history_plan(repo, "HEAD", skill)[1]
+            expected_updated = substantive_date(skill)
             if current.updated != expected_updated:
                 errors.append(
                     f"{skill.path}: metadata.updated {current.updated!r} does not match "
                     f"latest substantive state date {expected_updated!r}"
                 )
         if old_text is not None and baseline is not None and not baseline.errors and not current.errors:
-            behavior_changed = fingerprint_files([(PurePosixPath("SKILL.md"), old_text.encode())]) != fingerprint_files([(PurePosixPath("SKILL.md"), text.encode())])
-            # Compare all behavior files too, using base tree if the skill was present.
             old_fp = fingerprint_tree(repo, base_ref, skill.directory)
             new_fp = fingerprint_worktree(repo, skill)
             behavior_changed = old_fp != new_fp
-            if not behavior_changed and (baseline.version != current.version or baseline.updated != current.updated):
-                errors.append(f"{skill.path}: metadata changed without behavior change")
+            if not behavior_changed:
+                if baseline.version != current.version:
+                    errors.append(f"{skill.path}: metadata.version changed without behavior change")
+                elif baseline.updated != current.updated:
+                    # A date repair must be provable before this batch. A new
+                    # metadata-only commit cannot supply its own evidence.
+                    canonical = current_by_path[skill.mirror_of or skill.path]
+                    _, expected_updated, _, evidence = history_plan(repo, base_ref, canonical)
+                    if evidence == "WORKTREE" or current.updated != expected_updated:
+                        errors.append(
+                            f"{skill.path}: corrected metadata.updated {current.updated!r} does not match "
+                            f"the committed behavior date at {base_ref} ({expected_updated!r})"
+                        )
             if behavior_changed:
                 if not valid_transition(baseline.version or "", current.version or ""):
                     errors.append(f"{skill.path}: behavior change requires one patch or minor version step")
                 if (current.updated or "") < (baseline.updated or ""):
                     errors.append(f"{skill.path}: behavior change cannot move metadata.updated backward")
                 if skill.mirror_of is None and current.updated:
-                    expected_updated = history_plan(repo, "HEAD", skill)[1]
+                    expected_updated = substantive_date(skill)
                     if current.updated != expected_updated:
                         errors.append(
                             f"{skill.path}: metadata.updated {current.updated!r} does not match "
@@ -612,6 +632,8 @@ def main(argv: list[str] | None = None) -> int:
     for command, ref_name in (("audit", "history_ref"), ("backfill", "history_ref"), ("check", "base_ref")):
         sub = subparsers.add_parser(command)
         sub.add_argument(f"--{ref_name.replace('_', '-')}", required=True)
+        if command == "check":
+            sub.add_argument("--pr-head", help="Original merged PR commit for date evidence after a squash.")
         if command == "backfill":
             sub.add_argument(
                 "--apply",
@@ -627,7 +649,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "backfill":
             summary = backfill(repo, args.history_ref, apply=args.apply)
         else:
-            summary = check(repo, args.base_ref)
+            summary = check(repo, args.base_ref, pr_head=args.pr_head)
     except (OSError, RuntimeError, ValueError) as exc:
         summary = {"command": args.command, "skills": [], "errors": [str(exc)]}
     emit(summary, args.json)

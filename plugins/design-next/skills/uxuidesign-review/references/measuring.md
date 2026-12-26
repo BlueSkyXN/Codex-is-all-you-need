@@ -1,16 +1,20 @@
 # 测量、标注和前后对比
 
-用 [../scripts/measure.js](../scripts/measure.js) 把“感觉挤”变成数值。它只读页面，跑一次约 5 秒；会先从头滚到尾，再回到顶部。
+用 [measure.js](../scripts/measure.js) 读取页面。默认只测当前视口，不滚动、不移动焦点、不改变视口或系统偏好模拟。
 
 ## 1. 怎么运行
 
 | 手上的工具 | 做法 |
 |---|---|
-| 能运行 Playwright 代码 | 按文件路径执行，例如 Playwright MCP 的 `browser_run_code_unsafe` 加参数 `filename`。一次测完四个宽度，外加键盘、深色和减少动态效果 |
+| 能运行 Playwright 代码 | 按文件路径执行脚本，或在加载函数后调用 `measure(page)`，直接读取当前视口的结果 |
 | 报“不允许访问该路径” | 工具只读项目目录。把脚本复制到项目里不进版本库的位置（Playwright MCP 用 `.playwright-mcp/`）再执行，用完删除 |
-| 只能在页面里执行脚本，页面在本机 | 不要把全文贴进去。在脚本所在目录起一个本地服务，用下面几行加载，每换一个宽度调用一次 |
+| 只能在页面里执行脚本，页面在本机 | 在脚本所在目录起一个本地服务，用下面几行加载并测量当前视口 |
 | 只能在页面里执行脚本，页面在外网 | 浏览器会拦截外网页面读本机文件，这时才贴全文 |
 | 没有浏览器 | 跳过，并在报告里写明 |
+
+**交互检查**：另开可丢弃的测试页，使用测试数据并确认写入已隔离或已拦截。把 `measure.js` 的函数定义放进 Playwright 的 `async (page) => { … }` 中，末尾加 `return measure(page, { interactive: true });`。它会改变宽度、滚动、按 Tab、切换深色和减少动态效果。失焦可能触发自动保存，恢复视口和焦点无法撤销写入。仅新开一个真实业务页面仍有这个风险。没有隔离条件时只做默认测量。
+
+**页面内测量**：在本机测试页需要加载脚本时，执行以下命令。
 
 ```bash
 python3 -m http.server 8123 --bind 127.0.0.1    # 在脚本所在目录执行，用完关掉
@@ -26,17 +30,17 @@ tag.remove();
 return measure();
 ```
 
-这种方式只测当前宽度和状态，键盘、深色和减少动态效果要自己看。页面需要登录或先点开弹窗时，先操作到那个状态再测。[拆解脚本](../../uxuidesign-research/scripts/dissect.js) 的运行方法相同，函数名是 `dissect`。
+这种方式只测当前宽度和状态，实际字体、键盘、深色和减少动态效果要自己看。页面需要登录或先点开弹窗时，先操作到那个状态再测。[拆解脚本](../../uxuidesign-research/scripts/dissect.js) 的运行方法相同，函数名是 `dissect`。
 
 ## 2. 怎么读
 
-没有出现的项表示没有发现。脚本给的是线索，写进报告前回到页面确认。
+默认结果直接包含 `page`、`density` 等字段。交互结果按 `width1440`、`width1024`、`width390`、`width320` 分组，另有 `phoneBreaks`、`renderedFonts`、`keyboard`、`dark`、`reducedMotion` 等专项结果。报告中分清未测的项目和检查过但未发现问题的项目，写入结论前回到页面确认。
 
 | 字段 | 看什么 |
 |---|---|
 | `overflow` | `x` 大于 0 就是页面能横着滚。`offenders` 是撑破的元素 |
 | `width320` | 相当于放大到 400%。这里溢出，视力不好的用户就看不全 |
-| `width390.missingText` | 桌面上看得到、手机上看不到的文字，导航除外。逐项确认是有意收起来的 |
+| `width390.missingText` | 按区域、表格行和控件角色比较文字及出现次数，含单个数字，导航除外。布局重排或数据变化可能造成误报，回到手机画面逐项核对 |
 | `clippedText` | `withoutTitleOrLabel` 是截断后没有任何办法看到全文的数量 |
 | `spilledText` | 文字比自己的格子宽，压到旁边的内容上。换一种语言时最常见 |
 | `coveredText` | 文字被别的元素盖住，`under` 是盖住它的那个 |
@@ -44,12 +48,15 @@ return measure();
 | `leftovers` | 界面上露出 `undefined`、`NaN`、没换掉的 `{{name}}`、没翻译的文案键、没格式化的时间 |
 | `crampedText` | 文字离卡片边缘太近，`gap` 是左、上、右三边的距离 |
 | `imagesWithoutAlt`、`brokenImages` | 图片没有写 `alt`（装饰图也要写空的）；图片没有加载出来 |
-| `readability` | `squeezed` 列太窄，一个名称被压成三行以上；`crowdedHeadings` 标题离上一段比离自己的内容还近 |
+| `readability` | `squeezed` 列太窄，一个名称被压成三行以上；`crowdedHeadings` 标题离上一段比离自己的内容还近；`longLines` 一行太长，按最长的一行算；`splitUnits` 短文字里数字和单位分在两行；`lonelyEnd` 大字的最后一行只剩一两个字 |
+| `phoneBreaks` | 另外六种手机宽度上的 `splitUnits` 和 `lonelyEnd`，`widths` 是出现的宽度。断行常常只坏在其中一两种 |
+| `fonts` | `failedFiles` 加载失败的字体文件；`notApplied` 排在第一位却没用上的字体；`synthesized` 浏览器硬做的粗体和斜体。做法见 [fonts.md](fonts.md) |
+| `renderedFonts` | 左边是样式里写的字体和字重，右边是实际画出来的。400 和强调字重右边一样，强调就看不出来 |
 | `density.lists` | 从上到下每组列表的行高、第一行起点、首屏完整行数，和 [实测数值](../../uxuidesign-research/references/reference-values.md) 比 |
 | `contrast` | `need` 是要求的比值。渐变按最不利的颜色算，确认文字实际落在哪一段 |
 | `controls` | 高度和底色的种类；`unnamed` 没有可访问名称；`cutOff` 只露出一部分；`under24px` 太小；`summaryWithoutArrow` 折叠标题没有箭头；`faintPlaceholder` 占位符太浅；`faintFieldEdge` 输入框边界看不清 |
 | `page` | `title` 和 `lang` 有没有写。每一页的标题应当不同 |
-| `keyboard` | `noVisibleFocus` 走到时看不出来；`covered` 被固定栏盖住；`order` 是前十二个停留点 |
+| `keyboard` | `noVisibleFocus` 走到时看不出来；`covered` 被固定栏盖住；`order` 是从当前模态框或页面开头起的前十二个停留点 |
 | `dark` | 页面跟随系统切换深色时才有。用按钮切换的，切到深色后再测一次 |
 | `reducedMotion` | 用户要求减少动态效果后仍在移动的动画 |
 | `type`、`shape`、`spacing` | 字号、字重、圆角、阴影、间距各有几种，常用的是哪几种 |
@@ -62,6 +69,8 @@ return measure();
 - 加载用的转圈会出现在 `reducedMotion` 里，可以保留。
 - `faintFieldEdge` 在很多成熟产品上也有。标签、占位符和图标已经能让人认出这是输入框时，降为轻微；一排空框看不出在哪，才是重要问题。
 - 讲代码的文章里会真的写到 `undefined`；行内编辑的表格平时本来就没有输入框边界。
+- `notApplied` 里有别的系统才自带的字体，例如在 macOS 上测到 `Segoe UI`，是正常的后备。
+- 法律声明、脚注常常一行很长，没人连着读时降为轻微。
 - 图片背景上的文字、iframe 里的内容、悬停样式不在统计里，要自己看。
 
 ## 4. 一眼看主次和分组

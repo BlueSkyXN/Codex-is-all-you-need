@@ -216,8 +216,8 @@ The order of the status list / 状态列表的顺序：
 
 ```text
 connected / 已连接
-  .codex/agents and .codex/skills both point to the expected legacy/local-dev suite.
-  .codex/agents 和 .codex/skills 都指向预期 legacy/local-dev suite。
+  .codex/agents and .codex/skills both link to existing directories in the expected suite.
+  .codex/agents 和 .codex/skills 都链接到预期 suite 下实际存在的目录。
 
 missing / 缺失
   Runtime does not currently expose agents/skills at the checked location.
@@ -232,8 +232,8 @@ occupied / 已占用
   agents 或 skills 是真实目录/文件，而不是预期 symlink。
 
 wrong-target / 目标错误
-  agents or skills is a symlink, but not to the expected legacy/local-dev suite.
-  agents 或 skills 是 symlink，但没有指向预期 legacy/local-dev suite。
+  Neither link reaches its expected directory. Check for broken links, files in place of directories, and paths to another suite.
+  两个入口均未连接到预期目录。检查链接是否失效、目标是否为文件，或是否指向其他 suite。
 ```
 
 ## JSON-Only Mode / 仅生成 JSON

@@ -71,7 +71,16 @@ def send(message):
     print(json.dumps({"jsonrpc": "2.0", **message}), flush=True)
 
 def respond(message, result):
-    send({"id": message["id"], "result": result})
+    reply = {"id": message["id"], "result": result}
+    if mode == "bool-init" and message["id"] == 1:
+        reply["id"] = True
+    if mode == "wrong-version-bind" and message["id"] == 2:
+        reply["jsonrpc"] = "1.0"
+    if mode == "wrong-id-bind" and message["id"] == 2:
+        reply["id"] = 42
+    if mode == "float-action" and message["id"] == 3:
+        reply["id"] = 3.0
+    send(reply)
 
 for line in sys.stdin:
     msg = json.loads(line)
@@ -84,6 +93,8 @@ for line in sys.stdin:
     elif msg.get("method") == "notifications/cancelled":
         req_id = msg.get("params", {}).get("requestId")
         log(f"cancelled:{req_id}")
+        if mode == "cancel":
+            send({"id": req_id, "error": {"code": -32800, "message": "Cancelled"}})
     elif msg.get("method") == "initialize":
         log("initialize")
         respond(msg, {} if mode == "invalid-init" else {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}})
@@ -172,10 +183,22 @@ signal.pause()
             elif mode == "cleanup-error-bad-content":
                 respond(msg, {"isError": False, "content": "malformed-not-a-list"})
             elif mode not in {"cancel", "late-consent", "timeout-cleanup-error"}:
-                respond(msg, {
-                    "isError": mode == "error",
-                    "content": [{"type": "text", "text": "Calculator output"}],
-                })
+                # Emulate the JS batch's final write without running any app code.
+                last = params["arguments"]["code"].splitlines()[-1]
+                marker = json.loads(last.removeprefix("nodeRepl.write(").removesuffix(");"))
+                output = {"type": "text", "text": "Calculator output"}
+                finished = {"type": "text", "text": marker}
+                image = {"type": "image", "mimeType": "image/png", "data": "YQ=="}
+                content = {
+                    "blank-action": [{"type": "text", "text": ""}],
+                    "partial-action": [output],
+                    "image-only": [image],
+                    "stale-marker": [{"type": "text", "text": "Computer Use actions finished."}],
+                    "joined-action": [{"type": "text", "text": output["text"] + marker}, image],
+                    "click-only": [finished],
+                    "error": [output],
+                }.get(mode, [output, finished])
+                respond(msg, {"isError": mode == "error", "content": content})
 log("exit")
 """
 
@@ -902,7 +925,42 @@ class RuntimeLifecycleTests(unittest.IsolatedAsyncioTestCase):
     async def test_allowed_operation_closes_runtime_before_reply(self):
         result = await bridge.operate(REQUEST, self.launch("ok"), nullcontext)
         self.assertEqual(result["content"][0]["text"], "Calculator output")
+        self.assertEqual(result["content"][1]["text"], "Computer Use actions finished.")
         self.assertEqual(self.non_id_events(), ["initialize", "bind", "accept", "action", "Stop", "exit"])
+
+    async def test_completion_recognizes_joined_text_with_image_and_click_only(self):
+        click = {"kind": "click", "target": 3}
+        batch = {**REQUEST, "actions": [{"kind": "observe"}, {"kind": "screenshot"}, click]}
+        result = await bridge.operate(batch, self.launch("joined-action"), nullcontext)
+        self.assertEqual(result["content"][0]["text"], "Calculator outputComputer Use actions finished.")
+        self.assertEqual(result["content"][1]["type"], "image")
+        result = await bridge.operate({**REQUEST, "actions": [click]}, self.launch("click-only"), nullcontext)
+        self.assertEqual(result["content"], [{"type": "text", "text": "Computer Use actions finished."}])
+        self.assertEqual(self.events().count("Stop"), 2)
+
+    async def test_incomplete_batch_interrupts_even_with_observation_or_completion_text(self):
+        batch = {**REQUEST, "actions": [{"kind": "observe"}, {"kind": "click", "target": 3}]}
+        for mode in ("blank-action", "partial-action", "image-only", "stale-marker"):
+            with self.subTest(mode=mode):
+                self.trace.write_text("")
+                with self.assertRaisesRegex(bridge.BridgeError, "Inspect the app before retrying"):
+                    await bridge.operate(batch, self.launch(mode), nullcontext)
+                self.assertEqual(self.non_id_events()[-3:], ["action", "Interrupt", "exit"])
+                self.assertNotIn("Stop", self.events())
+
+    async def test_invalid_rpc_response_stops_before_the_next_step(self):
+        for mode in ("bool-init", "wrong-version-bind", "wrong-id-bind", "float-action"):
+            with self.subTest(mode=mode), patch.object(bridge, "CALL_TIMEOUT", 2):
+                self.trace.write_text("")
+                with self.assertRaises(bridge.BridgeError):
+                    await bridge.operate(REQUEST, self.launch(mode), nullcontext)
+                events = self.non_id_events()
+                self.assertNotIn("Stop", events)
+                if mode == "bool-init":
+                    self.assertEqual(events, ["initialize", "exit"])
+                else:
+                    self.assertEqual(events[-2:], ["Interrupt", "exit"])
+                    self.assertEqual("action" in events, mode == "float-action")
 
     async def test_tool_error_sends_interrupt_and_closes_runtime(self):
         result = await bridge.operate(REQUEST, self.launch("error"), nullcontext)
@@ -1014,8 +1072,9 @@ class RuntimeLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(events[-1], "exit")
 
     async def test_timeout_sends_notifications_cancelled_before_turn_ended(self):
-        with patch.object(bridge, "CALL_TIMEOUT", 1.0), self.assertRaises(TimeoutError):
+        with patch.object(bridge, "CALL_TIMEOUT", 1.0), self.assertRaises(TimeoutError) as ctx:
             await bridge.operate(REQUEST, self.launch("cancel"), nullcontext)
+        self.assertNotIn(bridge.CLEANUP_WARNING, str(ctx.exception))
         events = self.events()
         js_id = next(e.removeprefix("action:") for e in events if e.startswith("action:"))
         cancel_event = f"cancelled:{js_id}"
@@ -1047,6 +1106,35 @@ class RuntimeLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(kwargs["result"]["isError"])
         self.assertIn(bridge.TIMEOUT_MESSAGE, reply_text)
         self.assertIn(bridge.CLEANUP_WARNING, reply_text)
+
+    async def test_communication_error_and_failed_cleanup_reach_the_client(self):
+        operate = bridge.operate
+        write = bridge.NativeRuntime.write
+        launch = self.launch("timeout-cleanup-error")
+        for error in (ConnectionResetError, ValueError):
+            async def disconnect(runtime, message):
+                await write(runtime, message)
+                if message.get("id") == 3:  # The action request has already been dispatched.
+                    raise error("private runtime text")
+
+            with (
+                self.subTest(error=error),
+                patch.object(bridge.NativeRuntime, "write", disconnect),
+                patch.object(bridge, "operate", lambda args: operate(args, launch, nullcontext)),
+                patch.object(bridge, "reply") as reply,
+                redirect_stderr(StringIO()) as diagnostic,
+            ):
+                self.trace.write_text("")
+                await bridge.complete(7, REQUEST)
+                reply.assert_called_once()
+                result = reply.call_args.kwargs["result"]
+                self.assertTrue(result["isError"])
+                text = result["content"][0]["text"]
+                self.assertIn("could not complete", text)
+                self.assertIn(bridge.CLEANUP_WARNING, text)
+                self.assertNotIn("private runtime text", text + diagnostic.getvalue())
+                self.assertIn("cleanup RPC failed", diagnostic.getvalue())
+                self.assertEqual(self.non_id_events()[-2:], ["Interrupt", "exit"])
 
     async def test_runtime_diagnostics_exclude_native_stderr_even_on_crash(self):
         with redirect_stderr(StringIO()) as diagnostic:

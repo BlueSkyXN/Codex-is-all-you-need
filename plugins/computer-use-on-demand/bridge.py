@@ -48,6 +48,7 @@ CLEANUP_WARNING = (
     "and the app before retrying. Actions may already have taken effect."
 )
 TIMEOUT_MESSAGE = "Computer Use timed out. Inspect the app before retrying any actions."
+PROTOCOL_ERROR = "Invalid Computer Use protocol response. Inspect the app before retrying."
 SIMPLE_ACTIONS = {
     "observe": "nodeRepl.write(await app.getAXState({emit: false, disableDiffing: true}));",
     "screenshot": "await app.getScreenshot();",
@@ -465,17 +466,31 @@ class NativeRuntime:
             try:
                 message = json.loads(line)
             except ValueError as error:
-                raise BridgeError("Codex Computer Use sent an invalid protocol response.") from error
-            if not isinstance(message, dict):
-                raise BridgeError("Codex Computer Use sent an invalid protocol response.")
-            if "method" in message and "id" in message:
-                await self.answer(message)
-            elif message.get("id") == request_id:
-                if track_js and self.in_flight_js_id == request_id:
-                    self.in_flight_js_id = None
-                if "error" in message or not isinstance(message.get("result"), dict):
-                    raise BridgeError(f"Codex Computer Use rejected {method}.")
-                return message["result"]
+                raise BridgeError(PROTOCOL_ERROR) from error
+            if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+                raise BridgeError(PROTOCOL_ERROR)
+            if "method" in message:
+                if not isinstance(message["method"], str) or "result" in message or "error" in message:
+                    raise BridgeError(PROTOCOL_ERROR)
+                if "id" in message:
+                    if type(message["id"]) not in (int, str):
+                        raise BridgeError(PROTOCOL_ERROR)
+                    await self.answer(message)
+                continue
+            response_id = message.get("id")
+            if type(response_id) is not int:
+                raise BridgeError(PROTOCOL_ERROR)
+            # A cancelled JS call can still reply while we wait for turn_ended.
+            if self.closing and response_id == self.in_flight_js_id:
+                self.in_flight_js_id = None
+                continue
+            if response_id != request_id:
+                raise BridgeError(PROTOCOL_ERROR)
+            if track_js:
+                self.in_flight_js_id = None
+            if "error" in message or not isinstance(message.get("result"), dict):
+                raise BridgeError(f"Codex Computer Use rejected {method}.")
+            return message["result"]
         if track_js and self.in_flight_js_id == request_id:
             self.in_flight_js_id = None
         raise BridgeError("Codex Computer Use exited before returning a result.")
@@ -569,15 +584,20 @@ class NativeRuntime:
         })
         if bound.get("isError"):
             return bound
+        completion = "Computer Use actions finished."
+        marker = f"{completion} [{self.turn['turn_id']}]"
         result = await self.invoke("js", {
-            "code": code + '\nnodeRepl.write("Computer Use actions finished.");',
+            "code": code + f"\nnodeRepl.write({json.dumps(marker)});",
             "title": "Operate allowed Mac app",
             "timeout_ms": 30000,
         })
-        # Even a click-only batch writes a completion message. Binding and
-        # turn_ended, in contrast, can legitimately return an empty content list.
-        if not result.get("isError") and not result["content"]:
-            raise BridgeError("Missing action result. Inspect the app before retrying.")
+        if not result.get("isError"):
+            # The REPL may combine writes into one text block and put images after it.
+            # Only this turn's final write confirms the whole batch ran.
+            last = next((item for item in reversed(result["content"]) if item["type"] == "text"), None)
+            if last is None or not last["text"].endswith(marker):
+                raise BridgeError("Could not confirm the full action batch. Inspect the app before retrying.")
+            last["text"] = last["text"].removesuffix(marker) + completion
         return result
 
     async def close(self, event):
@@ -587,7 +607,6 @@ class NativeRuntime:
             if self.used and self.process.returncode is None:
                 if event == "Interrupt" and self.in_flight_js_id is not None:
                     js_id = self.in_flight_js_id
-                    self.in_flight_js_id = None
                     await asyncio.wait_for(
                         self.write({
                             "method": "notifications/cancelled",
@@ -604,6 +623,7 @@ class NativeRuntime:
         except (BridgeError, OSError, TimeoutError, ValueError):
             print("Computer Use cleanup RPC failed; closing the runtime process.", file=sys.stderr)
         finally:
+            self.in_flight_js_id = None
             stopped = await self.stop_process_group()
             if self.process.returncode not in (None, 0):
                 print(f"Computer Use runtime exited with code {self.process.returncode}.", file=sys.stderr)
@@ -675,7 +695,7 @@ async def operate(arguments, launch=native_launch, lock=desktop_lock):
             if not result.get("isError"):
                 event = "Stop"
             return result
-        except BaseException as exc:
+        except Exception as exc:
             failure = exc
             raise
         finally:
@@ -685,6 +705,9 @@ async def operate(arguments, launch=native_launch, lock=desktop_lock):
             except asyncio.CancelledError:
                 await cleanup
                 raise
+            except Exception as error:
+                print(f"Computer Use cleanup failed ({type(error).__name__}).", file=sys.stderr)
+                cleaned = False
             if not cleaned:
                 if result is not None:
                     result["isError"] = True
@@ -695,8 +718,8 @@ async def operate(arguments, launch=native_launch, lock=desktop_lock):
                     content.append({"type": "text", "text": CLEANUP_WARNING})
                 elif isinstance(failure, TimeoutError):
                     raise TimeoutError(f"{TIMEOUT_MESSAGE} {CLEANUP_WARNING}") from failure
-                elif isinstance(failure, BridgeError):
-                    raise BridgeError(f"{failure} {CLEANUP_WARNING}") from failure
+                elif failure is not None:
+                    raise BridgeError(f"{failure_message(failure)} {CLEANUP_WARNING}") from failure
 
 
 def reply(request_id, *, result=None, error=None):
@@ -710,22 +733,23 @@ def tool_error(message):
     return {"isError": True, "content": [{"type": "text", "text": message}]}
 
 
+def failure_message(error):
+    if isinstance(error, BridgeError):
+        return str(error)
+    if isinstance(error, TimeoutError):
+        return str(error) or TIMEOUT_MESSAGE
+    if isinstance(error, (OSError, ValueError)):
+        print(f"Computer Use runtime error ({type(error).__name__}).", file=sys.stderr)
+        return "The Computer Use runtime could not complete the request."
+    print(f"Unexpected Computer Use bridge error ({type(error).__name__}).", file=sys.stderr)
+    return "The Computer Use bridge hit an unexpected internal error. Inspect the app before retrying."
+
+
 async def complete(request_id, arguments):
     try:
         result = await operate(arguments)
-    except BridgeError as error:
-        result = tool_error(str(error))
-    except TimeoutError as error:
-        result = tool_error(str(error) or TIMEOUT_MESSAGE)
-    except (OSError, ValueError) as error:
-        print(f"Computer Use runtime error ({type(error).__name__}).", file=sys.stderr)
-        result = tool_error("The Computer Use runtime could not complete the request.")
     except Exception as error:
-        print(
-            f"Unexpected Computer Use bridge error ({type(error).__name__}).",
-            file=sys.stderr,
-        )
-        result = tool_error("The Computer Use bridge hit an unexpected internal error. Inspect the app before retrying.")
+        result = tool_error(failure_message(error))
     try:
         reply(request_id, result=result)
     except BrokenPipeError:

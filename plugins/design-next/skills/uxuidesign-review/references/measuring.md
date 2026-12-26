@@ -75,19 +75,29 @@ return measure();
 
 ## 4. 一眼看主次和分组
 
-看原图时，注意力会被文字的意思带走。换两种看法：缩到 480px 宽，看最显眼的是什么；把文字换成灰条，看分成几组、哪里对不齐。下面这段把两张并排存成一张图：
+看原图时，注意力会被文字的意思带走。换两种看法：缩到 480px 宽，看最显眼的是什么；把文字换成灰条，看分成几组、哪里对不齐。下面这段把两张并排存成一张图。
+
+本节和下一节的代码会临时改变页面，只在独立测试页使用。只有用户正在操作的页面时，直接看原始截图。
 
 ```js
 async (page) => {
-  const shots = [await page.screenshot({ type: 'jpeg' })];
+  const capture = () => page.screenshot({ type: 'jpeg', caret: 'initial' });   // 保留输入框原有的光标样式
+  const shots = [await capture()];
   const bars = await page.addStyleTag({ content: '* { color: transparent !important; text-decoration: line-through 0.8em #9aa0a6 !important; text-decoration-skip-ink: none !important; }' });
-  shots.push(await page.screenshot({ type: 'jpeg' }));
-  await bars.evaluate((tag) => tag.remove());
+  try {
+    shots.push(await capture());
+  } finally {
+    await bars.evaluate((tag) => tag.remove());
+    await bars.dispose();
+  }
   const sheet = await page.context().newPage();
-  await sheet.setViewportSize({ width: 1000, height: 340 });
-  await sheet.setContent(shots.map((shot) => `<img width="480" src="data:image/jpeg;base64,${shot.toString('base64')}">`).join(' '));
-  await sheet.screenshot({ path: 'glance.png' });
-  await sheet.close();
+  try {
+    await sheet.setViewportSize({ width: 1000, height: 340 });
+    await sheet.setContent(shots.map((shot) => `<img width="480" src="data:image/jpeg;base64,${shot.toString('base64')}">`).join(' '));
+    await sheet.screenshot({ path: 'glance.png' });
+  } finally {
+    await sheet.close();
+  }
 }
 ```
 
@@ -100,7 +110,8 @@ async (page) => {
 ```js
 async (page) => {
   const marks = [[1, 'table td:first-child'], [2, '.toolbar .primary']];   // 清单编号，选择器
-  await page.evaluate((marks) => {
+  const frames = await page.evaluateHandle((marks) => {
+    const created = [];
     for (const [number, selector] of marks) {
       const target = document.querySelector(selector);
       if (!target) continue;
@@ -110,11 +121,17 @@ async (page) => {
       frame.style.cssText = `position:absolute;z-index:2147483647;pointer-events:none;left:${box.left + scrollX - 4}px;top:${box.top + scrollY - 4}px;width:${box.width + 8}px;height:${box.height + 8}px;border:2px solid #d6006c;border-radius:4px`;
       const place = box.left > 32 ? 'right:100%;top:-2px' : 'bottom:100%;left:-2px';   // 编号放在框外，不盖住文字
       frame.innerHTML = `<b style="position:absolute;${place};padding:0 6px;background:#d6006c;color:#fff;font:700 13px/20px system-ui">${number}</b>`;
-      document.body.append(frame);
+      created.push(frame);
     }
+    document.body.append(...created);
+    return created;
   }, marks);
-  await page.screenshot({ path: 'review-marks.png', fullPage: true });
-  await page.evaluate(() => document.querySelectorAll('.review-mark').forEach((mark) => mark.remove()));
+  try {
+    await page.screenshot({ path: 'review-marks.png', fullPage: true, caret: 'initial' });
+  } finally {
+    await frames.evaluate((created) => created.forEach((frame) => frame.remove()));
+    await frames.dispose();
+  }
 }
 ```
 

@@ -158,7 +158,22 @@
     const [machine, shop, problems] = MACHINES[(i * 5 + (i >> 3)) % MACHINES.length];
     return { id: 1000 + i, machine, shop, problem: problems[(i >> 1) % problems.length], level: LEVELS[i % 8 === 0 ? 0 : i % 3 === 0 ? 1 : 2], at: NOW - (i * i * 7 + 4) * 6e4, owner: i > 46 ? ['李伟', '张敏'][i % 2] : '' };
   });
-  let rows = state === 'done' ? sample().filter((row) => row.owner) : JSON.parse(sessionStorage.getItem('rows') || 'null') || sample();
+  function readRows() {
+    if (state === 'done') return sample().filter((row) => row.owner);
+    try {
+      const raw = sessionStorage.getItem('rows');
+      if (raw === null) return sample();   // 只有首次打开才生成数据。读取失败时保留原记录
+      const saved = JSON.parse(raw);
+      const valid = Array.isArray(saved) && saved.every((row) =>
+        row && Number.isSafeInteger(row.id) && LEVELS.includes(row.level) &&
+        Number.isFinite(row.at) && Number.isFinite(new Date(row.at).getTime()) &&
+        ['machine', 'shop', 'problem', 'owner'].every((key) => typeof row[key] === 'string'));
+      return valid ? saved : null;
+    } catch {
+      return null;
+    }
+  }
+  let rows = readRows();
   function save(next) {
     if (state !== 'done') sessionStorage.setItem('rows', JSON.stringify(next));
     rows = next;
@@ -209,6 +224,7 @@
   const head = (extra = '') => `<thead><tr><th>${extra}</th><th scope="col">设备和异常</th><th scope="col" ${sort === 'level' ? 'aria-sort="descending"' : ''}><button data-sort="level">严重程度</button></th><th scope="col">车间</th><th scope="col" ${sort === 'at' ? 'aria-sort="descending"' : ''}><button data-sort="at">发现时间</button></th><th scope="col">${tab === 'todo' ? '操作' : '责任人'}</th></tr></thead>`;
 
   function draw() {
+    if (!rows) return say('无法读取此标签页的记录', '请检查浏览器存储设置后重试，或在新标签页打开范例。', '重试', () => { rows = readRows(); draw(); });
     $('todo').textContent = broken ? '' : rows.filter((row) => !row.owner).length;   // 没取到时不写数字
     $('doing').textContent = broken ? '' : rows.filter((row) => row.owner).length;
     $('filters').hidden = picked.size > 0;
@@ -229,8 +245,8 @@
     $('list').innerHTML = `<table>${head(tab === 'todo' ? '<label class="check"><input type="checkbox" id="head" aria-label="选择本页"></label>' : '')}<tbody>${shown.map((row) => `
       <tr><td>${tab === 'todo' ? `<label class="check"><input type="checkbox" value="${row.id}" ${picked.has(row.id) ? 'checked' : ''} aria-label="选择 ${escape(row.machine)}"></label>` : ''}</td>
         <td class="what"><div title="${escape(row.machine)} ${escape(row.problem)}"><strong>${escape(row.machine)}</strong> <span class="muted">${escape(row.problem) || '未填写描述'}</span></div></td>
-        <td class="rank">${level(row.level)}${row.shop && `<span class="phone-only muted">${row.shop}</span>`}<span class="phone-only muted">${when(row.at)}</span></td>
-        <td class="shop">${row.shop || '—'}</td>
+        <td class="rank">${level(row.level)}${row.shop && `<span class="phone-only muted">${escape(row.shop)}</span>`}<span class="phone-only muted">${when(row.at)}</span></td>
+        <td class="shop">${escape(row.shop) || '—'}</td>
         <td class="when"><time datetime="${new Date(row.at).toISOString()}" title="${full(row.at)}">${when(row.at)}</time></td>
         <td class="act">${tab === 'todo' ? `<button class="link" data-id="${row.id}" ${picked.size ? 'style="visibility: hidden"' : ''} aria-label="指派 ${escape(row.machine)}">指派</button>` : `<button class="link" data-details="${row.id}" aria-label="查看 ${escape(row.machine)} 指派详情，责任人 ${escape(row.owner)}">${escape(row.owner)}</button>`}</td></tr>`).join('')}</tbody></table>
       <div class="foot"><span>第 ${(page - 1) * PAGE + 1} 到 ${(page - 1) * PAGE + shown.length} 条，共 ${list.length} 条</span>${pages > 1 ? `<div><button class="button" data-step="-1" aria-disabled="${page === 1}">上一页</button><button class="button" data-step="1" aria-disabled="${page === pages}">下一页</button></div>` : ''}</div>`;

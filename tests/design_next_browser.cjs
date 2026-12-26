@@ -31,10 +31,100 @@ async function fixture(t, name, html) {
   return context.newPage();
 }
 
+function example(file, match) {
+  const snippet = read(join(skills, file)).split('```js\n').map(block => block.split('\n```')[0])
+    .find(block => block.includes(match));
+  assert.ok(snippet, file + ' missing ' + match);
+  return runInThisContext('(' + snippet + ')', { filename: file });
+}
+
 test('passive measurement, focus order, hidden fields and interrupted cleanup', async t => {
   const page = await fixture(t, 'empty', '');
   await load(join(__dirname, 'design_next_measure.js'))(page, measure);
 });
+
+const measuring = 'uxuidesign-review/references/measuring.md';
+for (const interruption of ['bars', 'sheet']) {
+  test('glance screenshot restores styles and closes its page on failure at ' + interruption, async t => {
+    const run = example(measuring, 'glance.png');
+    const page = await fixture(t, 'probe', '<style>p { color: navy }</style><p>原文</p><input value="草稿">');
+    await page.goto(origin + '/probe');
+    const context = page.context();
+    const original = await page.content();
+    const screenshot = page.screenshot.bind(page);
+    let shots = 0;
+    page.screenshot = async options => {
+      if (++shots === 2) {
+        assert.equal(await page.locator('p').evaluate(p => getComputedStyle(p).color), 'rgba(0, 0, 0, 0)');
+        if (interruption === 'bars') throw Error('bars');
+      }
+      return screenshot(options);
+    };
+    const newPage = context.newPage.bind(context);
+    context.newPage = async () => {
+      const sheet = await newPage();
+      sheet.screenshot = async () => { throw Error('sheet'); };
+      return sheet;
+    };
+    await assert.rejects(run(page), { message: interruption });
+    assert.equal(await page.content(), original);
+    assert.equal(context.pages().length, 1);
+  });
+}
+
+for (const interrupt of [false, true]) {
+  test('marked screenshot preserves pre-existing marks, interrupted=' + interrupt, async t => {
+    const run = example(measuring, 'review-marks.png');
+    const page = await fixture(t, 'probe', '<div class="review-mark">原有标记</div><table><tr><td><input value="草稿"></td></tr></table>');
+    await page.goto(origin + '/probe');
+    const original = await page.content();
+    const screenshot = page.screenshot.bind(page);
+    page.screenshot = async ({ path, ...options }) => {
+      assert.equal(await page.locator('.review-mark').count(), 2);
+      if (interrupt) throw Error('interrupted');
+      return screenshot(options);
+    };
+    if (interrupt) await assert.rejects(run(page), /interrupted/);
+    else await run(page);
+    assert.equal(await page.content(), original);
+  });
+}
+
+for (const initial of ['denied', '{', '{}', '[null]']) {
+  test('failed initial list read preserves storage and retries the read: ' + initial, async t => {
+    const page = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(value => {
+      const storage = window.sessionStorage;
+      storage.setItem('rows', value);
+      window.denied = value === 'denied';
+      Object.defineProperty(window, 'sessionStorage', { get() {
+        if (window.denied) throw new DOMException('denied', 'SecurityError');
+        return storage;
+      } });
+    }, initial);
+    await page.goto(origin + '/list-page.html');
+    assert.deepEqual(errors, []);
+    const retry = page.getByRole('button', { name: '重试' });
+    await retry.click();
+    assert.equal(await retry.isVisible(), true);
+    assert.equal(await page.locator('#todo').textContent(), '');
+    assert.equal(await page.locator('[data-id]').count(), 0);
+    const previous = await page.evaluate(() => {
+      window.denied = false;
+      const old = sessionStorage.getItem('rows');
+      const row = { id: 7, machine: '旧记录', shop: '', problem: '', level: '一般', at: 1, owner: '' };
+      sessionStorage.setItem('rows', JSON.stringify([row]));
+      return old;
+    });
+    assert.equal(previous, initial);
+    await retry.click();
+    assert.equal(await page.locator('#todo').textContent(), '1');
+    assert.equal(await page.locator('[data-id]').getAttribute('data-id'), '7');
+    assert.deepEqual(errors, []);
+  });
+}
 
 test('retry, read back the submitted fields and leave other records alone', async t => {
   const page = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));
@@ -104,9 +194,7 @@ for (const [file, pattern, path] of [
   ['uxuidesign-review/references/fonts.md', /\.woff2?(\?|$)/, '/brand.woff2'],
 ]) {
   test(file + ' restores previous handlers, including on failure', async t => {
-    const snippet = read(join(skills, file)).split('```js\n').map(block => block.split('\n```')[0])
-      .find(block => block.includes('await page.route('));
-    const run = runInThisContext('(' + snippet + ')', { filename: file });
+    const run = example(file, 'await page.route(');
     const page = await fixture(t, 'probe', '<body><div role="alert">失败</div></body>');
     await page.route(pattern, route => route.fulfill({ body: 'existing mock' }));
     await page.goto(origin + '/probe');

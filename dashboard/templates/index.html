@@ -212,8 +212,12 @@
         },
         labels: {
           none: '无',
-          unknown: '未知',
-          noSuites: '还没有 suite。用插件安装时不需要它'
+          unknown: '未知'
+        },
+        emptyLists: {
+          suite: '还没有 suite。用插件安装时不需要它',
+          agent: '未在素材目录中找到 Agent',
+          skill: '未在素材目录中找到 Skill'
         },
         counts: {
           agents: (n) => `${n} 个 Agent`,
@@ -288,8 +292,12 @@
         },
         labels: {
           none: 'none',
-          unknown: 'unknown',
-          noSuites: 'No suites yet. Plugin installs do not need them'
+          unknown: 'unknown'
+        },
+        emptyLists: {
+          suite: 'No suites yet. Plugin installs do not need them',
+          agent: 'No agents found in the source catalog',
+          skill: 'No skills found in the source catalog'
         },
         counts: {
           agents: (n) => `${n} agents`,
@@ -415,7 +423,10 @@
       $('sourceList').innerHTML = rows.map(([name, value]) => `<dt>${esc(name)}</dt><dd>${esc(value)}</dd>`).join('');
     }
 
-    const empty = (q, name) => `<div class="empty">${esc(q ? messages[lang].noMatch(q, name) : getMessage('labels.noSuites'))}${q ? `<button type="button" data-clear>${esc(getMessage('clear'))}</button>` : ''}</div>`;
+    const empty = (q, name) => {
+      const text = q ? messages[lang].noMatch(q, name) : messages[lang].emptyLists[name.toLowerCase()];
+      return `<div class="empty">${esc(text)}${q ? `<button type="button" data-clear>${esc(getMessage('clear'))}</button>` : ''}</div>`;
+    };
     // 整列都没有数据时不显示这一列。
     const table = (rows, columns) => {
       const shown = columns.filter((column) => column.always || rows.some((row) => column.text(row)));

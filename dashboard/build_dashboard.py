@@ -284,10 +284,13 @@ def scan_runtimes(config: dict[str, Any], suites_root: Path, issues: list[dict[s
         agents_info = inspect_runtime_entry(agents_entry)
         skills_info = inspect_runtime_entry(skills_entry)
 
-        expected_agents = suites_root / expected_suite / "agents" if expected_suite else None
-        expected_skills = suites_root / expected_suite / "skills" if expected_suite else None
-        agents_ok = bool(expected_agents and agents_info["is_symlink"] and expand_path(agents_info["realpath"]) == expected_agents.resolve(strict=False))
-        skills_ok = bool(expected_skills and skills_info["is_symlink"] and expand_path(skills_info["realpath"]) == expected_skills.resolve(strict=False))
+        def connected(info: dict[str, Any], kind: str) -> bool:
+            if not expected_suite or not info["is_symlink"] or not info["is_dir"]:
+                return False
+            return Path(info["realpath"]) == (suites_root / expected_suite / kind).resolve(strict=False)
+
+        agents_ok = connected(agents_info, "agents")
+        skills_ok = connected(skills_info, "skills")
 
         occupied = any(info["exists"] and not info["is_symlink"] for info in (agents_info, skills_info))
         if agents_ok and skills_ok:

@@ -88,7 +88,12 @@ test('retry, read back the submitted fields and leave other records alone', asyn
   assert.deepEqual(await records(), saved);
   for (const width of [320, 390, 1024, 1440]) {
     await page.setViewportSize({ width, height: 800 });
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    // A non-overlay vertical scrollbar consumes part of the viewport on Linux.
+    const overflow = await page.evaluate(() => {
+      const root = document.documentElement;
+      return root.scrollWidth - root.clientWidth;
+    });
+    assert.equal(overflow, 0, 'horizontal overflow at ' + width + 'px');
   }
 });
 

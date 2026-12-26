@@ -61,7 +61,7 @@ async (page) => {
       await seek(640);
       check(await left('#good .unit') === start, `${width}px 下千位进位挤动了单位`);
       check(await page.locator('#good .baseline b').innerText() === '0 px', '切换宽度后仍在使用旧的测量起点');
-      check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '页面横向溢出');
+      check(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), '页面横向溢出');
     }
 
     await choose('list');

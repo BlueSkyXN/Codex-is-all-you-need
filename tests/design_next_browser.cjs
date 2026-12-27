@@ -182,6 +182,35 @@ test('the only undo action stays available while another tab saves and undoes', 
   assert.deepEqual(await assignedIds(first), []);
 });
 
+for (const width of [320, 390]) {
+  test('Tab reaches unobscured pagination with undo visible at ' + width + 'px', async t => {
+    const page = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto(origin + '/list-page.html?page=2');
+    await assign(page, 1001, '键盘操作');
+
+    // Let Tab do the scrolling. Scrolling to the end first hides the overlap.
+    const next = page.locator('[data-step="1"]:focus-visible');
+    for (let i = 0; i < 50; i++) {
+      await page.keyboard.press('Tab');
+      if (await next.count()) break;
+    }
+    assert.equal(await next.count(), 1);
+    assert.ok(await next.evaluate(button => {
+      const box = button.getBoundingClientRect();
+      const bar = document.querySelector('#toast').getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= bar.top && bar.bottom <= innerHeight;
+    }), 'undo bar obscures keyboard focus');
+
+    await page.keyboard.press('Enter');
+    assert.match(await page.locator('.foot').innerText(), /^第 41 到 46 条/);
+    await page.keyboard.press('Tab');
+    assert.equal(await page.locator('#toast button:focus').count(), 1);
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await assignedIds(page), []);
+  });
+}
+
 test('two history traversals keep both assignments and undo only the second', async t => {
   const page = await listPage(t);
   await page.click('a[href="?tab=doing"]');

@@ -77,6 +77,7 @@
   .failed { margin: 0; color: var(--danger); }
   form footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; } form footer > :first-child { margin-inline-end: auto; }
   /* 提示条在列表末尾占位，滚到底时能点到分页按钮。 */
+  html:has(.toast:not([hidden])) { scroll-padding-block-end: 88px; } /* 键盘滚动时留出提示条 60px、底部间距 24px 和焦点框 4px */
   .toast { position: sticky; bottom: 24px; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px); margin: 0 auto; padding: 8px 16px; border-radius: 8px; background: var(--ink); color: #fff; } .toast .link { color: #a9c8ff; }
 
   @media (hover: hover) { .button:hover { background: var(--soft); } .button.primary:hover { background: #184f9f; } tbody tr:hover { background: var(--soft); } }

@@ -2,8 +2,8 @@
 name: sdlc-solve
 description: "ADLC task owner. Carries a handed-over software task through investigation, design, implementation, verification, and rework to the requested delivery point, or resumes a paused ADLC task. Use when the user invokes $adlc-next:sdlc-solve or /adlc-next:sdlc-solve, names sdlc-solve or the ADLC workflow, or explicitly hands the whole task over to be finished, for example 'see it through and verify it' or 'take it all the way to a PR'. Not for questions, analysis or review only, small or single-step edits, follow-ups in work the user is directing step by step, or a bare 'continue'."
 metadata:
-  version: "0.2"
-  updated: "2026-12-13"
+  version: "0.3"
+  updated: "2026-12-27"
 ---
 
 # Solve
@@ -48,11 +48,11 @@ new session resumes the task only through a fresh command or request; see
    project settings file when it exists. They define authorization, delivery
    points, the task file, current requirements, design records, and the final
    report.
-3. Fix the frame: goal, scope, the delivery point, and what is already
-   authorized.
-4. Decide whether to keep a task file, using the rule in the conventions. When
-   you keep one, start it from [the template](assets/task-template.md) and
-   record the frame there.
+3. When resuming, go to [Resume](#resume) before starting work. For a new
+   task, establish the goal, scope, delivery point, and authorization.
+4. If the conventions call for a task file, reuse the existing one or start
+   one from [the template](assets/task-template.md). Record the goal and
+   boundaries there.
 
 ## Workflow
 
@@ -86,15 +86,16 @@ new session resumes the task only through a fresh command or request; see
 4. **Check.** Review your own result against the current requirements with
    [the review method](../sdlc-review/references/review.md). Each requirement
    ends as *met*, *issue*, or *cannot judge*.
-5. **Rework.** Fix every in-scope *issue*, then check again. For *cannot
-   judge*, try to obtain the missing condition, for example by running the
-   service, adding a focused test, or reading the real configuration. If you
-   cannot, carry it into the report as unverified. Repeat steps 3 to 5 until
-   every requirement is met or a pause condition applies.
+5. **Rework.** Fix the cause of each in-scope issue and recheck the affected
+   behavior. For *cannot judge*, try to obtain the missing evidence. If a
+   required check depends on a later authorized step, such as opening a PR
+   to trigger CI, keep the check open and run it there. Meet each step's
+   prerequisites before taking it.
 6. **Deliver.** For a delivery point beyond `local`, follow
    [the shipping method](../sdlc-ship/references/ship.md) within the existing
-   authorization. Report as the conventions describe, and mark the task file
-   `done`.
+   authorization. Check outstanding requirements as the results arrive.
+   Fix failures caused by this change and verify again. For a blocked
+   requirement, apply [the pause rules](#when-to-pause).
 
 Update the task file at the moments the conventions list while you work; the
 final update does not replace them.
@@ -144,15 +145,25 @@ check results are re-opened, unaffected results are kept.
    repository's other worktrees; if the task lives in another one, name it
    and resume there, where its code is. If several unfinished tasks match,
    list them briefly and ask which one.
-2. Read it, then verify the actual state before acting: branch and commit,
-   uncommitted changes, and external state such as an existing PR or CI run.
-   Where the file and reality disagree, trust reality and update the file.
-3. Continue from the recorded next step.
+2. Read the task file and apply the user's latest request to the goal, scope,
+   delivery point, and authorization. Keep prior decisions and restrictions
+   unless the user changed them. A recorded next step grants no permission.
+3. Verify the branch, commit, uncommitted changes and external results such
+   as an existing PR or CI run. Apply the
+   [change procedure](references/conventions.md#change-procedure) before
+   relying on earlier checks. Update the file to reflect the current request
+   and actual state.
+4. If the [completion criteria](#output-and-completion) are already met,
+   report the result without repeating delivery. If an open decision only the
+   user can make still blocks progress, pause for that decision. A status
+   question leaves it open. Otherwise continue from the first unfinished
+   step the goal requires.
 
 ## Output and completion
 
-The task is done when the goal is met at the requested delivery point and the
-evidence supports it. End with the report defined in the conventions.
+The task is `done` only when the current goal is met at the requested delivery
+point and the evidence shows that all required checks passed. Update the task
+file if present and report as the conventions describe.
 
 ## Boundaries
 

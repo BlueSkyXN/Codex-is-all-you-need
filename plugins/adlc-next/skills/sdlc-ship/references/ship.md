@@ -7,8 +7,11 @@ stage needs its own evidence.
 
 ## Before any stage
 
-- The change is verified locally; re-run the checks when the code changed
-  since the last run.
+- Confirm local verification still applies using the
+  [change procedure](../../sdlc-solve/references/conventions.md#change-procedure).
+- After an interruption or an uncertain write, read back the target before
+  retrying. Reuse a matching commit, PR, release or deployment. If the
+  outcome remains unknown, report the gap and hold that action.
 - Read the project's contribution, branching, commit, PR, release, and
   deployment rules. They decide naming, message language, and process.
 
@@ -30,9 +33,11 @@ stage needs its own evidence.
 
 ## CI
 
-Wait for the checks and read their results. Failures this change caused go
-back to implementation. Failures that predate the change, or flaky ones, are
-reported with evidence; do not hide them or retry them blindly.
+Wait for the required checks on the intended revision. Confirm the relevant
+jobs and tests ran and passed. Report skipped checks separately and exclude
+results for other revisions. Return failures caused by this change to
+implementation. Report pre-existing or flaky failures with evidence and
+avoid blind retries.
 
 ## Merge
 

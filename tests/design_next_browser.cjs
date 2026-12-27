@@ -152,6 +152,36 @@ const updateRecord = (page, id, fields, snapshot) => page.evaluate(([id, fields,
   sessionStorage.setItem('rows', JSON.stringify(records));
 }, [id, fields, snapshot]);
 
+test('the only undo action stays available while another tab saves and undoes', async t => {
+  const first = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));
+  await first.clock.install();
+  const second = await first.context().newPage();
+  await Promise.all([first, second].map(page => page.goto(origin + '/list-page.html')));
+  await first.setViewportSize({ width: 320, height: 700 });
+  await first.bringToFront();
+  await assign(first, 1000, '甲页');
+  await second.bringToFront();
+  await assign(second, 1000, '乙页');
+  await second.click('#toast button');
+  await second.clock.fastForward(9000);
+  await first.bringToFront();
+  assert.deepEqual(await assignedIds(first), [1000]);
+  assert.equal(await first.evaluate(() => JSON.parse(sessionStorage.getItem('rows'))[0].note), '甲页');
+  assert.deepEqual(await assignedIds(second), []);
+  assert.equal(await first.locator('#toast button').isVisible(), true);
+  // The persistent undo bar must leave the pagination controls reachable.
+  const next = first.locator('[data-step="1"]');
+  assert.ok(await next.evaluate(button => {
+    scrollTo(0, document.scrollingElement.scrollHeight);
+    const { x, y, width, height } = button.getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, y + height / 2) === button;
+  }), 'undo bar covers the next page button');
+  await next.click();
+  assert.match(await first.locator('.foot').innerText(), /^第 21 到 40 条/);
+  await first.click('#toast button');
+  assert.deepEqual(await assignedIds(first), []);
+});
+
 test('two history traversals keep both assignments and undo only the second', async t => {
   const page = await listPage(t);
   await page.click('a[href="?tab=doing"]');

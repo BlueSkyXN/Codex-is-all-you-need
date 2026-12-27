@@ -76,7 +76,8 @@
   .wrong { min-height: 18px; margin: 0; color: var(--danger); font-size: 12px; } /* 预留一行，出现时不把按钮往下推 */
   .failed { margin: 0; color: var(--danger); }
   form footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; } form footer > :first-child { margin-inline-end: auto; }
-  .toast { position: fixed; inset-inline: 0; bottom: 24px; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px); margin: 0 auto; padding: 8px 16px; border-radius: 8px; background: var(--ink); color: #fff; } .toast .link { color: #a9c8ff; }
+  /* 提示条在列表末尾占位，滚到底时能点到分页按钮。 */
+  .toast { position: sticky; bottom: 24px; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px); margin: 0 auto; padding: 8px 16px; border-radius: 8px; background: var(--ink); color: #fff; } .toast .link { color: #a9c8ff; }
 
   @media (hover: hover) { .button:hover { background: var(--soft); } .button.primary:hover { background: #184f9f; } tbody tr:hover { background: var(--soft); } }
   @media (max-width: 720px) {
@@ -397,8 +398,13 @@
 
   let timer;
   const toast = $('toast');
-  // 鼠标或键盘焦点停在提示条上时不消失，离开后重新计时。focusin、focusout 没有对应的 on 属性，要用 addEventListener
-  const countdown = () => { clearTimeout(timer); if (!toast.matches(':hover, :focus-within')) timer = setTimeout(() => { toast.hidden = true; }, 8000); };
+  // 这里是本次指派唯一的撤销入口。只有纯文字提示才计时，切到别的标签页时暂停。
+  const countdown = () => {
+    clearTimeout(timer);
+    if (toast.hidden || document.hidden || toast.querySelector('button') || toast.matches(':hover, :focus-within')) return;
+    timer = setTimeout(() => { toast.hidden = true; }, 8000);
+  };
+  document.addEventListener('visibilitychange', countdown);
   for (const name of ['mouseenter', 'mouseleave', 'focusin', 'focusout']) toast.addEventListener(name, countdown);
   function notify(text, previous, assigned) {
     toast.innerHTML = `${escape(text)} <button class="link">撤销</button>`;

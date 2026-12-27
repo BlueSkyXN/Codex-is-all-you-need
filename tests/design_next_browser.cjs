@@ -411,6 +411,39 @@ for (const [file, pattern, path] of [
   });
 }
 
+test('style picker keyboard focus contrasts with both the selection and the toolbar', async t => {
+  const page = await fixture(t, 'styles.html', read(join(skills, 'uxuidesign-explore/assets/styles.html')));
+  await page.goto(origin + '/styles.html');
+  const focused = page.locator('.picker [role="radio"][aria-checked="true"]:focus-visible');
+  await page.keyboard.press('Tab');
+  assert.equal(await focused.getAttribute('value'), 'grid');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await focused.getAttribute('value'), 'ladder');
+
+  // Sample the straight top edge: toolbar, two inset outline pixels, button fill.
+  const { x, y, width } = await focused.boundingBox();
+  const strip = await page.screenshot({ scale: 'css', clip: { x: Math.floor(x + width / 2), y: y - 1, width: 1, height: 4 } });
+  const [bar, outer, inner, fill] = await page.evaluate(async png => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + png;
+    await image.decode();
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const pixels = ctx.getImageData(0, 0, 1, 4).data;
+    return [0, 4, 8, 12].map(start => {
+      const [r, g, b] = Array.from(pixels.slice(start, start + 3), value => {
+        const s = value / 255;
+        return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    });
+  }, strip.toString('base64'));
+  for (const [side, ring, surface] of [['button', inner, fill], ['toolbar', outer, bar]]) {
+    const ratio = (Math.max(ring, surface) + 0.05) / (Math.min(ring, surface) + 0.05);
+    assert.ok(ratio >= 3, `picker focus against ${side}: ${ratio.toFixed(2)}:1`);
+  }
+});
+
 test('motion lab replays transitions, submission, count and stale responses', async t => {
   const page = await fixture(t, 'motion-lab.html', read(join(skills, 'uxuidesign-motion/assets/motion-lab.html')));
   await page.goto(origin + '/motion-lab.html');

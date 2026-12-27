@@ -4,7 +4,7 @@ description: "给一个页面或组件做两到三个结构不同、能点的方
 disable-model-invocation: true
 metadata:
   version: "0.2"
-  updated: "2026-12-25"
+  updated: "2026-12-27"
 ---
 
 # 定方向和出方案

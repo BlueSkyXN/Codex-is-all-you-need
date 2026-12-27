@@ -2,7 +2,7 @@
 name: uxuidesign-review
 description: "评审产品界面并给出问题清单，不改代码。检查任务能否完成、信息是否误导、视觉层次、组件状态、键盘操作和动效，也核对设计稿差异。每条写清位置、证据、影响和改法。只在用户明确要求评价界面时使用，例如“看看这个界面哪里不好”“设计走查”“UI review”“和设计稿对一下”，或输入 $design-next:uxuidesign-review、/design-next:uxuidesign-review。写功能、改样式、修缺陷时不用，改完界面后也不自动跟一次评审。"
 metadata:
-  version: "0.2"
+  version: "0.3"
   updated: "2026-12-27"
 ---
 
@@ -21,6 +21,8 @@ metadata:
 | 一次改动 | 见“评审一次改动时” |
 | 只有截图 | 见“只有截图时” |
 | 给了设计稿，要核对还原度 | 按 [照稿核对](../uxuidesign-build/references/from-design.md) 第 1、4、5 节 |
+
+复审、续办或有明确保留要求时，在记录第一印象后按[设计判断](references/design-judgment.md)第 4 节对照原文和已确认的取舍。区分违反约束、已确认的例外和无法核实的事项。只读已有记录，不改文件。独立看图时只用收到的材料，缺少基线就说明无法判断前后变化。
 
 ## 1. 先看页面，再看代码
 

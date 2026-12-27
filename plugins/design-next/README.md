@@ -43,6 +43,7 @@ certification, and full native app guidelines.
   components, tokens, or navigation that reach other pages are described first.
   Full-page polishing stops after at most three rounds of edits unless you ask it to go on. Two checks can use the same revision.
 - **Evidence.** A read-only view can succeed without a primary button. Check what the reader can conclude against the source data. For writes, use an isolated test environment or mock requests. A timeout can leave the outcome unknown. Check the original operation before offering another submission.
+- **Resuming a review or polish pass.** Check the [original content and approved decisions](skills/uxuidesign-review/references/design-judgment.md) against the current task. Keep the original baseline available across sessions. For a light polish, preserve copy and structure and recheck the affected states.
 - **Delivery.** Commits, pushes, pull requests, and deployments follow your
   request and the project's instructions.
 
@@ -107,7 +108,7 @@ By default, `measure(page)` reads the current viewport without moving focus, scr
 | Script | Reports |
 |---|---|
 | [measure.js](skills/uxuidesign-review/scripts/measure.js) | List density, overflow, clipped text and controls, text that spills over its neighbors, sits under another element, or stays transparent, names squeezed into narrow columns, raw values such as `undefined`, longest line, numbers split from their units, font files that failed or were never applied, synthesized bold and italic, type sizes, control heights, radii, spacing, contrast failures, small targets, unnamed controls, nested cards, and common template patterns. With Playwright also text that phones never show, bad breaks at six more phone widths, the fonts actually rendered (Chromium only), invisible keyboard focus, dark mode contrast, and motion that ignores the reduced motion setting |
-| [inventory.js](skills/uxuidesign-review/scripts/inventory.js) | Every heading, link, button, field, column header, and detail label on the page, one per line, so a diff shows what a redesign dropped |
+| [inventory.js](skills/uxuidesign-review/scripts/inventory.js) | Headings, links, buttons, fields, column headers, and detail labels for comparison. Optional [text checks](skills/uxuidesign-review/references/measuring.md) compare approved wording at specific locations. Check meaning and task behavior separately. |
 | [dissect.js](skills/uxuidesign-research/scripts/dissect.js) | Design tokens and what they resolve to, the type scale, the layers behind visual effects, shadows, transitions and running animations, breakpoints, fonts, and evidence about the stack |
 
 - For interactive checks, use a disposable Playwright page with test data and writes isolated or intercepted. Call `measure(page, { interactive: true })` to check four viewports, six additional line-break samples, fonts, keyboard navigation and media preferences. Scrolling, resizing or moving focus can trigger application events such as autosave. Restoring the view cannot undo those actions.

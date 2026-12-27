@@ -10,6 +10,7 @@ const skills = join(__dirname, '../plugins/design-next/skills');
 const read = file => readFileSync(file, 'utf8');
 const load = file => runInThisContext('(' + read(file) + ')', { filename: file });
 const measure = load(join(skills, 'uxuidesign-review/scripts/measure.js'));
+const inventory = load(join(skills, 'uxuidesign-review/scripts/inventory.js'));
 const origin = 'http://127.0.0.1:19165';
 let browser;
 before(async () => {
@@ -310,6 +311,93 @@ test('details distinguish a legacy missing note from a saved empty note', async 
     assert.equal(await page.locator('#saved-note').textContent(), note);
     await page.click('#details button');
   }
+});
+
+test('inventory: a fresh review catches lost recovery instructions despite identical controls', async t => {
+  const openFailure = async () => {
+    const page = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));
+    await page.goto(origin + '/list-page.html?state=savefail');
+    await page.click('[data-id="1000"]');
+    await page.selectOption('#who', { index: 1 });
+    await page.fill('#note', '回读输入');
+    await page.click('#ok');
+    await page.locator('#failed').waitFor();
+    return page;
+  };
+  const before = await openFailure();
+  const controls = await inventory(before);
+  const record = read(join(skills, measuring)).split('```json\n').slice(1)
+    .map(block => block.split('\n```')[0]).find(block => block.includes('"retry"'));
+  assert.ok(record, 'missing savefail inventory example');
+  const baseline = await inventory(before, JSON.parse(record));
+  await before.context().close();
+
+  const after = await openFailure();
+  await after.locator('#failed').evaluate(el => { el.textContent = '没有指派成功。'; });
+  assert.equal(await inventory(after), controls);
+  const review = await inventory(after, JSON.parse(record));
+  assert.match(review, /核对 \| retry \| 文字有变/);
+  assert.match(baseline, /核对 \| retry \| 文字相符/);
+  assert.equal(await after.inputValue('#note'), '回读输入');
+  await after.click('#ok');
+  await after.locator('#toast').waitFor();
+  assert.deepEqual(await assignedIds(after), [1000]);
+});
+
+test('inventory: confirmed copy survives reflow, but hidden or ambiguous targets need review', async t => {
+  const page = await listPage(t);
+  const text = '按原计划复查。'.repeat(12) + '仅限本班。';
+  await assign(page, 1000, text);
+  await page.click('a[href="?tab=doing"]');
+  await page.click('[data-details="1000"]');
+  const checks = [{ id: 'note', selector: '#saved-note', text }];
+  const result = async () => (await inventory(page, checks)).split('\n').filter(line => line.startsWith('核对 | '));
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.locator('#saved-note').evaluate(el => {
+    el.style.lineHeight = '1.8';
+    el.replaceChildren(Object.assign(document.createElement('span'), { textContent: el.textContent }));
+  });
+  assert.deepEqual(await result(), ['核对 | note | 文字相符']);
+  const approved = text.replace('仅限本班', '限本班');
+  await page.locator('#saved-note span').evaluate((el, copy) => { el.textContent = copy; }, approved);
+  assert.deepEqual(await result(), ['核对 | note | 文字有变']);
+  checks[0].text = approved;
+  assert.deepEqual(await result(), ['核对 | note | 文字相符']);
+  await page.click('#details button');
+  assert.deepEqual(await result(), ['核对 | note | 不可见']);
+  checks[0].selector = '#details dd';
+  assert.deepEqual(await result(), ['核对 | note | 匹配多处']);
+  checks[0].selector = '#details .removed';
+  assert.deepEqual(await result(), ['核对 | note | 未找到']);
+  await assert.rejects(inventory(page, [...checks, ...checks]), /唯一/);
+});
+
+test('inventory: the phone sort menu replaces the desktop heading only at narrow widths', async t => {
+  const page = await listPage(t);
+  const header = [{ id: 'sort', selector: 'th [data-sort=at]', text: '发现时间' }];
+  assert.match(await inventory(page, header), /核对 \| sort \| 文字相符/);
+  await page.setViewportSize({ width: 390, height: 820 });
+  assert.match(await inventory(page, header), /核对 \| sort \| 不可见/);
+  await page.getByRole('combobox', { name: '排序' }).selectOption('at');
+  await page.reload();
+  assert.equal(await page.getByRole('combobox', { name: '排序' }).inputValue(), 'at');
+  const times = await page.locator('tbody time').evaluateAll(nodes => nodes.map(el => el.dateTime));
+  assert.ok(times.length > 1);
+  assert.deepEqual(times, [...times].sort().reverse());
+  await page.setViewportSize({ width: 1440, height: 900 });
+  assert.match(await inventory(page, header), /核对 \| sort \| 文字相符/);
+  assert.equal(await page.locator('th[aria-sort] button').getAttribute('data-sort'), 'at');
+});
+
+test('inventory: changes to the comparison period and unit survive a control-only diff', async t => {
+  const page = await fixture(t, 'examples.html', read(join(skills, 'uxuidesign-review/assets/examples.html')));
+  await page.goto(origin + '/examples.html?side=good');
+  const checks = [{ id: 'rate', selector: '.g-facts dd:nth-of-type(3)', text: '6.2%，比上月高 1.2 个百分点' }];
+  const controls = await inventory(page);
+  assert.match(await page.evaluate(inventory, checks), /核对 \| rate \| 文字相符/);
+  await page.locator(checks[0].selector).evaluate(el => { el.textContent = '6.2%，上升1.2%'; });
+  assert.equal(await inventory(page), controls);
+  assert.match(await page.evaluate(inventory, checks), /核对 \| rate \| 文字有变/);
 });
 
 test('retry, read back the submitted fields and leave other records alone', async t => {

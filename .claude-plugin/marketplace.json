@@ -59,6 +59,12 @@
       "description": "Interface design skills that build, review, polish, explore, research, stress-test, animate, and systematize product UI, with a source-backed rule library, rendered good and bad examples, and page measurement scripts.",
       "source": "./plugins/design-next",
       "category": "productivity"
+    },
+    {
+      "name": "computer-use-on-demand",
+      "description": "Run bounded macOS desktop actions on demand from local MCP clients.",
+      "source": "./plugins/computer-use-on-demand",
+      "category": "productivity"
     }
   ]
 }

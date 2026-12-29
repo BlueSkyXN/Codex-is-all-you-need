@@ -4,11 +4,13 @@ import contextlib
 import datetime as dt
 import importlib.util
 import io
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_skill_metadata.py"
@@ -118,6 +120,44 @@ class SkillMetadataTest(unittest.TestCase):
         self.write_skill("alpha", version="0.2", updated="2026-01-02", body="# Changed\n")
         errors = metadata.check(self.repo, self.base)["errors"]
         self.assertTrue(any("does not match latest substantive state date" in error for error in errors))
+
+    def test_date_only_correction_requires_committed_behavior_and_mirror_parity(self) -> None:
+        actual = metadata.git_date(self.repo, self.base)
+        self.write_skill("alpha", version="0.1", updated="2025-06-01")
+        errors = metadata.check(self.repo, self.base)["errors"]
+        self.assertTrue(any("does not match" in error for error in errors))
+
+        self.write_skill("alpha", version="0.1", updated=actual, catalog=False)
+        errors = metadata.check(self.repo, self.base)["errors"]
+        self.assertTrue(any("mirror metadata differs" in error for error in errors))
+        self.write_skill("alpha", version="0.1", updated=actual)
+        self.assertEqual(metadata.check(self.repo, self.base)["errors"], [])
+        self.commit("correct the original date")
+        self.assertEqual(metadata.check(self.repo, self.base)["errors"], [])
+        self.write_skill("alpha", version="0.2", updated=actual)
+        errors = metadata.check(self.repo, self.base)["errors"]
+        self.assertTrue(any("without behavior" in error for error in errors))
+
+    def test_squash_uses_original_dates_only_for_matching_skill_directories(self) -> None:
+        self.write_skill("alpha", version="0.2", updated="2026-02-01", body="# New behavior\n")
+        with patch.dict(os.environ, GIT_COMMITTER_DATE="2026-02-01T12:00:00Z"):
+            self.commit("change alpha")
+        self.write_skill("beta", version="0.1", updated="2026-02-02")
+        with patch.dict(os.environ, GIT_COMMITTER_DATE="2026-02-02T12:00:00Z"):
+            self.commit("add beta")
+        source = self.rev("HEAD")
+        with patch.dict(os.environ, GIT_COMMITTER_DATE="2026-02-03T12:00:00Z"):
+            squash = self.git("commit-tree", f"{source}^{{tree}}", "-p", self.base, "-m", "squash")
+        self.git("update-ref", "HEAD", squash)
+        strict = metadata.check(self.repo, self.base)["errors"]
+        self.assertEqual(len(strict), 2)
+        self.assertTrue(all("2026-02-03" in error for error in strict))
+        self.assertEqual(metadata.check(self.repo, self.base, pr_head=source)["errors"], [])
+        self.assertEqual(metadata.check(self.repo, self.base, pr_head=self.base)["errors"], strict)
+
+        self.write_skill("alpha", version="0.3", updated="2026-02-01", body="# New behavior\n")
+        errors = metadata.check(self.repo, self.base, pr_head=source)["errors"]
+        self.assertTrue(any("one patch or minor" in error for error in errors))
 
     def test_new_canonical_skill_must_start_at_0_1(self) -> None:
         self.write_skill("beta", version="0.1", updated=dt.date.today().isoformat())

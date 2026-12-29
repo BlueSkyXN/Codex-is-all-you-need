@@ -3,7 +3,7 @@ name: sdlc-validation-plan-workflow
 description: Use to create validation plans or behavior baselines linking requirements to checks, evidence, gaps, risks, and release gates.
 metadata:
   version: "0.6"
-  updated: "2026-07-26"
+  updated: "2026-07-28"
 ---
 
 # Validation Plan Workflow

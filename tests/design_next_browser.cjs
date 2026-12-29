@@ -1,0 +1,538 @@
+// Run the shipped functions and documentation snippets in disposable Chromium contexts.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { runInThisContext } = require('node:vm');
+const { chromium } = require('playwright-core');
+
+const skills = join(__dirname, '../plugins/design-next/skills');
+const read = file => readFileSync(file, 'utf8');
+const load = file => runInThisContext('(' + read(file) + ')', { filename: file });
+const measure = load(join(skills, 'uxuidesign-review/scripts/measure.js'));
+const origin = 'http://127.0.0.1:19165';
+let browser;
+before(async () => {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME_BIN,
+    ignoreDefaultArgs: ['--disable-back-forward-cache'],
+  });
+});
+after(async () => { await browser?.close(); });
+
+async function fixture(t, name, html) {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  t.after(() => context.close());
+  context.setDefaultTimeout(5000);
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin && url.pathname === '/' + name) {
+      return route.fulfill({ contentType: 'text/html;charset=utf-8', body: html });
+    }
+    return route.abort();
+  });
+  return context.newPage();
+}
+
+function example(file, match) {
+  const snippet = read(join(skills, file)).split('```js\n').map(block => block.split('\n```')[0])
+    .find(block => block.includes(match));
+  assert.ok(snippet, file + ' missing ' + match);
+  return runInThisContext('(' + snippet + ')', { filename: file });
+}
+
+test('passive measurement, focus order, hidden fields and interrupted cleanup', async t => {
+  const page = await fixture(t, 'empty', '');
+  await load(join(__dirname, 'design_next_measure.js'))(page, measure);
+});
+
+test('compound units report the actual wrap once per short text block', async t => {
+  const page = await fixture(t, 'empty', '');
+  await page.setViewportSize({ width: 390, height: 800 });
+  // Let the local font determine the width of each unbreakable part.
+  await page.setContent(`<!doctype html><html lang="zh-CN"><style>
+    p { margin: 0; font: 20px/1.5 sans-serif; width: min-content }
+    span, .kept { white-space: nowrap }
+    .amount, .decimal, .simple { text-align: right }
+    .wide { width: 10em }
+    .digits { word-break: break-all }
+  </style>
+  <p class="amount"><span>99万</span>元</p>
+  <p class="unit">99<span>万元</span></p>
+  <p class="decimal"><span>3.2亿</span>元</p>
+  <p class="simple">5台</p>
+  <p class="scale">99万</p>
+  <p class="multiple">99万元和5台</p>
+  <p class="kept">99万元</p><p class="wide">99万元</p>
+  <p class="manual">99万<br>元</p><p class="digits">12345</p>
+  <p class="long">${'普通正文'.repeat(11)}99万元</p></html>`);
+  const { splitUnits } = (await measure(page)).readability;
+  assert.deepEqual(splitUnits.items.map(item => [item.example.split(' ')[0], item.split]), [
+    ['p.amount', '99万 / 元'], ['p.unit', '99 / 万元'], ['p.decimal', '3.2亿 / 元'],
+    ['p.simple', '5 / 台'], ['p.scale', '99 / 万'], ['p.multiple', '99 / 万元'],
+  ]);
+  assert.equal(splitUnits.total, 6);
+  assert.deepEqual((await page.evaluate(measure, { breaksOnly: true })).splitUnits, splitUnits);
+});
+
+const measuring = 'uxuidesign-review/references/measuring.md';
+for (const interruption of ['bars', 'sheet']) {
+  test('glance screenshot restores styles and closes its page on failure at ' + interruption, async t => {
+    const run = example(measuring, 'glance.png');
+    const page = await fixture(t, 'probe', '<style>p { color: navy }</style><p>原文</p><input value="草稿">');
+    await page.goto(origin + '/probe');
+    const context = page.context();
+    const original = await page.content();
+    const screenshot = page.screenshot.bind(page);
+    let shots = 0;
+    page.screenshot = async options => {
+      if (++shots === 2) {
+        assert.equal(await page.locator('p').evaluate(p => getComputedStyle(p).color), 'rgba(0, 0, 0, 0)');
+        if (interruption === 'bars') throw Error('bars');
+      }
+      return screenshot(options);
+    };
+    const newPage = context.newPage.bind(context);
+    context.newPage = async () => {
+      const sheet = await newPage();
+      sheet.screenshot = async () => { throw Error('sheet'); };
+      return sheet;
+    };
+    await assert.rejects(run(page), { message: interruption });
+    assert.equal(await page.content(), original);
+    assert.equal(context.pages().length, 1);
+  });
+}
+
+for (const interrupt of [false, true]) {
+  test('marked screenshot preserves pre-existing marks, interrupted=' + interrupt, async t => {
+    const run = example(measuring, 'review-marks.png');
+    const page = await fixture(t, 'probe', '<div class="review-mark">原有标记</div><table><tr><td><input value="草稿"></td></tr></table>');
+    await page.goto(origin + '/probe');
+    const original = await page.content();
+    const screenshot = page.screenshot.bind(page);
+    page.screenshot = async ({ path, ...options }) => {
+      assert.equal(await page.locator('.review-mark').count(), 2);
+      if (interrupt) throw Error('interrupted');
+      return screenshot(options);
+    };
+    if (interrupt) await assert.rejects(run(page), /interrupted/);
+    else await run(page);
+    assert.equal(await page.content(), original);
+  });
+}
+
+for (const initial of ['denied', '{', '{}', '[null]']) {
+  test('failed initial list read preserves storage and retries the read: ' + initial, async t => {
+    const page = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(value => {
+      const storage = window.sessionStorage;
+      storage.setItem('rows', value);
+      window.denied = value === 'denied';
+      Object.defineProperty(window, 'sessionStorage', { get() {
+        if (window.denied) throw new DOMException('denied', 'SecurityError');
+        return storage;
+      } });
+    }, initial);
+    await page.goto(origin + '/list-page.html');
+    assert.deepEqual(errors, []);
+    const retry = page.getByRole('button', { name: '重试' });
+    await retry.click();
+    assert.equal(await retry.isVisible(), true);
+    assert.equal(await page.locator('#todo').textContent(), '');
+    assert.equal(await page.locator('[data-id]').count(), 0);
+    const previous = await page.evaluate(() => {
+      window.denied = false;
+      const old = sessionStorage.getItem('rows');
+      const row = { id: 7, machine: '旧记录', shop: '', problem: '', level: '一般', at: 1, owner: '' };
+      sessionStorage.setItem('rows', JSON.stringify([row]));
+      return old;
+    });
+    assert.equal(previous, initial);
+    await retry.click();
+    assert.equal(await page.locator('#todo').textContent(), '1');
+    assert.equal(await page.locator('[data-id]').getAttribute('data-id'), '7');
+    assert.deepEqual(errors, []);
+  });
+}
+
+async function listPage(t) {
+  const page = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));
+  await page.goto(origin + '/list-page.html');
+  return page;
+}
+
+async function assign(page, id, note) {
+  await page.click('[data-id="' + id + '"]');
+  await page.selectOption('#who', { label: '李伟' });
+  await page.fill('#note', note);
+  await page.click('#ok');
+  await page.locator('#dialog').waitFor({ state: 'hidden' });
+}
+
+const assignedIds = page => page.evaluate(() => JSON.parse(sessionStorage.getItem('rows'))
+  .filter(row => row.id <= 1046 && row.owner).map(row => row.id));
+
+const updateRecord = (page, id, fields, snapshot) => page.evaluate(([id, fields, snapshot]) => {
+  const records = JSON.parse(snapshot || sessionStorage.getItem('rows'));
+  Object.assign(records.find(row => row.id === id), fields);
+  sessionStorage.setItem('rows', JSON.stringify(records));
+}, [id, fields, snapshot]);
+
+const storedRows = page => page.evaluate(() => sessionStorage.getItem('rows'));
+const duplicateId = (page, index) => page.evaluate(index => {
+  const records = JSON.parse(sessionStorage.getItem('rows')) ?? sample();
+  // Leave the original last so a Map lookup alone would see an unchanged target.
+  const conflict = { ...records[index + 1], id: records[index].id };
+  const raw = JSON.stringify([conflict, ...records], null, 2);
+  sessionStorage.setItem('rows', raw);
+  return raw;
+}, index);
+
+test('duplicate IDs block the initial read and retry without replacing storage', async t => {
+  const page = await listPage(t);
+  assert.equal(await storedRows(page), null);
+  const raw = await duplicateId(page, 0);
+  await page.reload();
+  assert.equal(await page.locator('[data-id]').count(), 0);
+  assert.match(await page.innerText('#list'), /编号重复/);
+  const retry = page.getByRole('button', { name: '重试' });
+  await retry.click();
+  assert.ok(await storedRows(page) === raw, 'retry changed storage');
+  assert.equal(await page.locator('#todo').textContent(), '');
+  await page.evaluate(() => sessionStorage.setItem('rows', '[]'));
+  await retry.click();
+  assert.match(await page.innerText('#list'), /都派完了/);
+  assert.equal(await storedRows(page), '[]');
+});
+
+test('duplicate IDs outside a pending batch block the entire save and preserve the draft', async t => {
+  const page = await listPage(t);
+  await page.check('input[value="1000"]');
+  await page.check('input[value="1008"]');
+  await page.click('#assign');
+  await page.selectOption('#who', { label: '张敏' });
+  await page.fill('#note', '保留草稿');
+  const raw = await duplicateId(page, 50);
+  await page.click('#ok');
+  await page.locator('#ok:not([aria-disabled])').waitFor({ state: 'attached' });
+  assert.ok(await storedRows(page) === raw, 'save changed storage');
+  assert.equal(await page.locator('#toast').isVisible(), false);
+  assert.match(await page.innerText('#failed'), /编号重复/);
+  assert.equal(await page.inputValue('#note'), '保留草稿');
+  assert.equal(await page.inputValue('#who'), '张敏');
+});
+
+test('duplicate IDs introduced before undo leave both records and the retry action intact', async t => {
+  const page = await listPage(t);
+  await assign(page, 1000, '已核对');
+  const saved = await storedRows(page);
+  assert.equal(JSON.parse(saved).length, 59);
+  const raw = await duplicateId(page, 0);
+  await page.click('#toast button');
+  assert.ok(await storedRows(page) === raw, 'undo changed storage');
+  assert.match(await page.innerText('#toast'), /编号重复/);
+  await page.evaluate(value => sessionStorage.setItem('rows', value), saved);
+  await page.click('#toast button');
+  assert.deepEqual(await assignedIds(page), []);
+});
+
+test('the only undo action stays available while another tab saves and undoes', async t => {
+  const first = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));
+  await first.clock.install();
+  const second = await first.context().newPage();
+  await Promise.all([first, second].map(page => page.goto(origin + '/list-page.html')));
+  await first.setViewportSize({ width: 320, height: 700 });
+  await first.bringToFront();
+  await assign(first, 1000, '甲页');
+  await second.bringToFront();
+  await assign(second, 1000, '乙页');
+  await second.click('#toast button');
+  await second.clock.fastForward(9000);
+  await first.bringToFront();
+  assert.deepEqual(await assignedIds(first), [1000]);
+  assert.equal(await first.evaluate(() => JSON.parse(sessionStorage.getItem('rows'))[0].note), '甲页');
+  assert.deepEqual(await assignedIds(second), []);
+  assert.equal(await first.locator('#toast button').isVisible(), true);
+  // The persistent undo bar must leave the pagination controls reachable.
+  const next = first.locator('[data-step="1"]');
+  assert.ok(await next.evaluate(button => {
+    scrollTo(0, document.scrollingElement.scrollHeight);
+    const { x, y, width, height } = button.getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, y + height / 2) === button;
+  }), 'undo bar covers the next page button');
+  await next.click();
+  assert.match(await first.locator('.foot').innerText(), /^第 21 到 40 条/);
+  await first.click('#toast button');
+  assert.deepEqual(await assignedIds(first), []);
+});
+
+for (const width of [320, 390]) {
+  test('Tab reaches unobscured pagination with undo visible at ' + width + 'px', async t => {
+    const page = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto(origin + '/list-page.html?page=2');
+    await assign(page, 1001, '键盘操作');
+
+    // Let Tab do the scrolling. Scrolling to the end first hides the overlap.
+    const next = page.locator('[data-step="1"]:focus-visible');
+    for (let i = 0; i < 50; i++) {
+      await page.keyboard.press('Tab');
+      if (await next.count()) break;
+    }
+    assert.equal(await next.count(), 1);
+    assert.ok(await next.evaluate(button => {
+      const box = button.getBoundingClientRect();
+      const bar = document.querySelector('#toast').getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= bar.top && bar.bottom <= innerHeight;
+    }), 'undo bar obscures keyboard focus');
+
+    await page.keyboard.press('Enter');
+    assert.match(await page.locator('.foot').innerText(), /^第 41 到 46 条/);
+    await page.keyboard.press('Tab');
+    assert.equal(await page.locator('#toast button:focus').count(), 1);
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await assignedIds(page), []);
+  });
+}
+
+test('two history traversals keep both assignments and undo only the second', async t => {
+  const page = await listPage(t);
+  await page.click('a[href="?tab=doing"]');
+  await page.click('a[href="?tab=todo"]');
+  await assign(page, 1000, '第一次');
+  await page.goBack({ waitUntil: 'commit' });
+  await page.locator('a[aria-current][href="?tab=doing"]').waitFor();
+  const inProgress = await page.locator('[data-details="1000"]').count();
+  await page.goBack({ waitUntil: 'commit' });
+  await page.locator('a[aria-current][href="?tab=todo"]').waitFor();
+  const pending = await page.locator('[data-id="1000"]').count();
+  await assign(page, 1008, '第二次');
+  assert.deepEqual(await assignedIds(page), [1000, 1008]);
+  assert.deepEqual([inProgress, pending], [1, 0]);
+  await page.click('#toast button');
+  assert.deepEqual(await assignedIds(page), [1000]);
+});
+
+test('restored list drops stale selections and allows retry after a failed read', async t => {
+  const page = await listPage(t);
+  await assign(page, 1000, '已经指派');
+  await page.check('input[value="1008"]');
+  // A headless shell can evict history entries. Exercise the persisted event directly too.
+  const saved = await page.evaluate(() => {
+    const previous = sessionStorage.getItem('rows');
+    sessionStorage.setItem('rows', '{');
+    dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    return previous;
+  });
+  assert.equal(await page.locator('#todo').textContent(), '');
+  assert.equal(await page.locator('#bulk').isVisible(), false);
+  assert.equal(await page.locator('#toast').isVisible(), false);
+  assert.equal(await page.locator('[data-id]').count(), 0);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('rows')), '{');
+  await page.evaluate(value => sessionStorage.setItem('rows', value), saved);
+  await page.getByRole('button', { name: '重试' }).click();
+  assert.equal(await page.locator('#todo').textContent(), '46');
+  assert.deepEqual(await assignedIds(page), [1000]);
+  await page.check('input[value="1008"]');
+  await page.check('input[value="1016"]');
+  await updateRecord(page, 1008, { owner: '张敏' });
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  assert.equal(await page.locator('[data-id="1008"]').count(), 0);
+  assert.equal(await page.locator('input[value="1016"]').isChecked(), true);
+  assert.equal(await page.locator('#picked').textContent(), '已选 1 条');
+});
+
+test('save and undo preserve newer records and never replace unreadable storage', async t => {
+  const page = await listPage(t);
+  await assign(page, 1000, '第一条');
+  await page.reload();
+  await page.click('[data-id="1008"]');
+  await page.selectOption('#who', { label: '张敏' });
+  const saved = await page.evaluate(() => {
+    const previous = sessionStorage.getItem('rows');
+    document.querySelector('#form').requestSubmit();
+    sessionStorage.setItem('rows', '{');
+    return previous;
+  });
+  await page.locator('#ok:not([aria-disabled])').waitFor({ state: 'attached' });
+  assert.ok(await page.evaluate(() => sessionStorage.getItem('rows') === '{'));
+  assert.equal(await page.locator('#failed').isVisible(), true);
+  assert.equal(await page.inputValue('#who'), '张敏');
+  await updateRecord(page, 1016, { owner: '李伟' }, saved);
+  await page.click('#ok');
+  await page.locator('#toast').waitFor();
+  assert.deepEqual(await assignedIds(page), [1000, 1008, 1016]);
+  await updateRecord(page, 1024, { owner: '李伟' });
+  await page.click('#toast button');
+  assert.deepEqual(await assignedIds(page), [1000, 1016, 1024]);
+});
+
+test('stale assignment and undo cannot replace a newer edit to a target row', async t => {
+  const page = await listPage(t);
+  await assign(page, 1000, '第一次');
+  await updateRecord(page, 1000, { note: '后来补充' });
+  await page.click('#toast button');
+  assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('rows'))[0].note), '后来补充');
+  await page.check('input[value="1008"]');
+  await page.check('input[value="1016"]');
+  await page.click('#assign');
+  await page.selectOption('#who', { label: '张敏' });
+  await updateRecord(page, 1016, { owner: '李伟' });
+  await page.click('#ok');
+  await page.locator('#ok:not([aria-disabled])').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('#failed').isVisible(), true);
+  assert.deepEqual(await assignedIds(page), [1000, 1016]);
+  assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('rows')).find(r => r.id === 1016).owner), '李伟');
+});
+
+test('details distinguish a legacy missing note from a saved empty note', async t => {
+  const page = await listPage(t);
+  await assign(page, 1000, '');
+  await page.click('a[href="?tab=doing"]');
+  for (const [id, note] of [[1000, '未填写'], [1047, '未记录']]) {
+    await page.click('[data-details="' + id + '"]');
+    assert.equal(await page.locator('#saved-note').textContent(), note);
+    await page.click('#details button');
+  }
+});
+
+test('retry, read back the submitted fields and leave other records alone', async t => {
+  const page = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));
+  const url = origin + '/list-page.html';
+  const records = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('rows')));
+  const fields = async () => Promise.all(['who', 'due', 'note'].map(key => page.locator('#' + key).inputValue()));
+  for (const value of ['-1', '1.5', 'Infinity']) {
+    await page.goto(url + '?page=' + value);
+    assert.match(await page.locator('.foot').innerText(), /^第 1 到 20 条/);
+  }
+  await page.goto(url + '?state=savefail');
+  const first = page.locator('[data-id]').first();
+  const id = Number(await first.getAttribute('data-id'));
+  await first.click();
+  await page.fill('#due', '2027-01-19');
+  await page.click('#cancel');
+  await page.click('#stay');
+  await page.selectOption('#who', { label: '李伟' });
+  await page.fill('#note', '核对传感器 <1>');
+  const submitted = await fields();
+  await page.click('#ok');
+  await page.locator('#failed').waitFor();
+  assert.deepEqual(await fields(), submitted);
+  assert.equal(await records(), null);
+
+  // Change the form after dispatch even though editing is disabled.
+  await page.evaluate(() => {
+    document.querySelector('#form').requestSubmit();
+    const who = document.querySelector('#who');
+    if (!who.disabled) throw Error('提交期间仍可编辑责任人');
+    who.value = '张敏';
+  });
+  await page.locator('#toast').waitFor();
+  await page.reload();
+  const saved = await records();
+  assert.deepEqual(saved.filter(row => row.id <= 1046 && row.owner).map(row => row.id), [id]);
+  await page.locator('a[href="?tab=doing"]').click();
+  await page.locator('[data-details="' + id + '"]').click();
+  assert.deepEqual(await page.locator('#details dd').allTextContents(), submitted);
+  await page.locator('#details button').click();
+  await page.locator('a[href="?tab=todo"]').click();
+  await page.locator('#head').check();
+  await page.click('#all');
+  await page.click('#assign');
+  await page.selectOption('#who', { label: '张敏' });
+  await page.fill('#note', '批量处理');
+  await page.click('#ok');
+  await page.locator('#toast').waitFor();
+  assert.equal((await records()).filter(row => row.note === '批量处理' && row.due && row.owner === '张敏').length, 46);
+  await page.locator('#toast button').click();
+  assert.deepEqual(await records(), saved);
+  for (const width of [320, 390, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    // With a stable scrollbar gutter, scrollWidth can be smaller than clientWidth.
+    // Check the actual horizontal scroll range of this left-to-right page.
+    const overflow = await page.evaluate(() => {
+      const root = document.documentElement;
+      root.scrollLeft = root.scrollWidth;
+      return root.scrollLeft;
+    });
+    assert.equal(overflow, 0, 'horizontal overflow at ' + width + 'px');
+  }
+});
+
+for (const [file, pattern, path] of [
+  ['uxuidesign-states/references/worst-case-data.md', '**/api/orders*', '/api/orders?limit=10'],
+  ['uxuidesign-review/references/fonts.md', /\.woff2?(\?|$)/, '/brand.woff2'],
+]) {
+  test(file + ' restores previous handlers, including on failure', async t => {
+    const run = example(file, 'await page.route(');
+    const page = await fixture(t, 'probe', '<body><div role="alert">失败</div></body>');
+    await page.route(pattern, route => route.fulfill({ body: 'existing mock' }));
+    await page.goto(origin + '/probe');
+    const request = method => page.evaluate(async ([path, method]) => {
+      try {
+        const response = await fetch(path, { method });
+        return [response.status, await response.text()];
+      } catch { return 'blocked'; }
+    }, [path, method]);
+    for (const interrupt of [false, true]) {
+      const probe = new Proxy(page, {
+        get(target, key) {
+          if (key === 'screenshot') return async () => {
+            if (path.startsWith('/api/')) {
+              assert.deepEqual(await request('GET'), [500, '{}']);
+              assert.deepEqual(await request('POST'), [200, 'existing mock']);
+            } else assert.equal(await request('GET'), 'blocked');
+            if (interrupt) throw Error('interrupted');
+            return 'checked';
+          };
+          return target[key].bind(target);
+        },
+      });
+      if (interrupt) await assert.rejects(run(probe), /interrupted/);
+      else assert.equal(await run(probe), 'checked');
+      assert.deepEqual(await request('GET'), [200, 'existing mock']);
+    }
+  });
+}
+
+test('style picker keyboard focus contrasts with both the selection and the toolbar', async t => {
+  const page = await fixture(t, 'styles.html', read(join(skills, 'uxuidesign-explore/assets/styles.html')));
+  await page.goto(origin + '/styles.html');
+  const focused = page.locator('.picker [role="radio"][aria-checked="true"]:focus-visible');
+  await page.keyboard.press('Tab');
+  assert.equal(await focused.getAttribute('value'), 'grid');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await focused.getAttribute('value'), 'ladder');
+
+  // Sample the straight top edge: toolbar, two inset outline pixels, button fill.
+  const { x, y, width } = await focused.boundingBox();
+  const strip = await page.screenshot({ scale: 'css', clip: { x: Math.floor(x + width / 2), y: y - 1, width: 1, height: 4 } });
+  const [bar, outer, inner, fill] = await page.evaluate(async png => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + png;
+    await image.decode();
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const pixels = ctx.getImageData(0, 0, 1, 4).data;
+    return [0, 4, 8, 12].map(start => {
+      const [r, g, b] = Array.from(pixels.slice(start, start + 3), value => {
+        const s = value / 255;
+        return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    });
+  }, strip.toString('base64'));
+  for (const [side, ring, surface] of [['button', inner, fill], ['toolbar', outer, bar]]) {
+    const ratio = (Math.max(ring, surface) + 0.05) / (Math.min(ring, surface) + 0.05);
+    assert.ok(ratio >= 3, `picker focus against ${side}: ${ratio.toFixed(2)}:1`);
+  }
+});
+
+test('motion lab replays transitions, submission, count and stale responses', async t => {
+  const page = await fixture(t, 'motion-lab.html', read(join(skills, 'uxuidesign-motion/assets/motion-lab.html')));
+  await page.goto(origin + '/motion-lab.html');
+  await load(join(__dirname, 'design_next_motion.js'))(page);
+});

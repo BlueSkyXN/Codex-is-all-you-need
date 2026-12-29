@@ -4,16 +4,16 @@
 
 | 层 | 必须能回答 | 细则 |
 |---|---|---|
-| 0 任务 | 用户来这页要完成什么？几步能做完？中途退出再回来还能接着做吗？ | [task-flow.md](task-flow.md) |
-| 1 主次 | 把截图缩到 480px 宽看三秒（[做法](measuring.md)第 4 节），最显眼的是不是用户要的那个东西？主操作是不是只有一个？ | [layout.md](layout.md) 第 1 节 |
+| 0 任务 | 用户要做成什么或判断什么？能核对结果吗？中途退出再回来还能接着做吗？ | [设计判断](design-judgment.md)、[任务流程](task-flow.md) |
+| 1 主次 | 把截图缩到 480px 宽看三秒（[做法](measuring.md)第 4 节），最显眼的是不是用户要的那个东西？需要操作时，主操作清楚吗？ | [layout.md](layout.md) 第 1 节 |
 | 2 布局、分组、密度 | 把文字换成灰条，能不能看出分成几组？同类信息是不是总在同一个位置？ | [layout.md](layout.md) |
 | 3 对齐、间距、尺寸 | 左边缘有几条线？同一角色的控件等高吗？ | [layout.md](layout.md)、[visual-details.md](visual-details.md) |
-| 4 文字和颜色 | 标题、正文、辅助信息一眼分得开吗？每种颜色说得出含义吗？ | [typography.md](typography.md)、[color.md](color.md) |
+| 4 文字和颜色 | 标题、正文、辅助信息一眼分得开吗？每种颜色说得出含义吗？ | [typography.md](typography.md)、[color.md](color.md)；要加载或更换字体时加上 [fonts.md](fonts.md) |
 | 5 组件和状态 | 控件选对了吗？加载、空、报错、禁用都有样子吗？ | [components.md](components.md)、[forms.md](forms.md)、[状态模式](../../uxuidesign-states/references/state-patterns.md) |
-| 6 动效 | 这个动画说明了什么？一天看到一百次会不会烦？ | [动效取值](../../uxuidesign-motion/references/values.md) |
+| 6 动效 | 动画说明了什么？会不会妨碍高频操作？打断后画面、可用操作和实际结果是否一致？ | [动效取值](../../uxuidesign-motion/references/values.md)、[微交互](../../uxuidesign-motion/references/interactions.md)、[打断测试](../../uxuidesign-motion/references/fixes.md) |
 | 7 文案和数据 | 不读这句话，用户会做错什么？数字、时间、空值是不是一种写法？ | [copy.md](copy.md)、[data-format.md](data-format.md) |
 
-想直观看到差别，打开 [../assets/examples.html](../assets/examples.html)：十七组内容相同的正反例子，按上面的顺序排。
+想直观看到差别，打开 [../assets/examples.html](../assets/examples.html)：十九组内容相同的正反例子，按上面的顺序排。
 
 贯穿各层：键盘和读屏用户能不能完成同样的任务，见 [accessibility.md](accessibility.md)；不同资料说法冲突时按 [conflicts.md](conflicts.md) 取舍。
 
@@ -38,9 +38,9 @@
 |---|---|
 | 间距步长 | 4px；组间距至少是组内的 2 倍 |
 | 正文 / 辅助 / 页标题 | 14px / 12px / 18 到 24px；阅读类正文 16px |
-| 字重 | 400 加一种强调（500 或 600） |
+| 字重 | 400 加一种强调。中文用 600，只有英文时可以用 500 |
 | 正文行高 / 标题行高 | 1.5 / 1.2 到 1.3；折成三行以上不低于 1.4 |
-| 每行长度 | 中文 35 到 45 字；英文 60 到 75 个字符 |
+| 每行长度 | 中文 35 到 45 字（`35em` 到 `45em`）；英文 60 到 75 个字符（45 到 60ch） |
 | 控件高度 | 32px，可选 28 或 40；同一行等高 |
 | 单行表格行高 | 44 到 52px；密集型 32 到 40px |
 | 圆角 | 控件 6 到 8px，容器 8 到 12px，内圆角等于外圆角减间距 |

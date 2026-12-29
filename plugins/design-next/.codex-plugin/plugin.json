@@ -1,6 +1,6 @@
 {
   "name": "design-next",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Interface design skills that build, review, polish, explore, research, stress-test, animate, and systematize product UI, with a source-backed rule library, rendered good and bad examples, and page measurement scripts.",
   "author": {
     "name": "BlueSkyXN",
@@ -20,7 +20,7 @@
   "interface": {
     "displayName": "Design Next",
     "shortDescription": "Build, review, polish, and systematize product UI.",
-    "longDescription": "Design Next packages eight skills for product interfaces. Seven run only on their command; review can also start when you ask for a judgment on an interface, and it never changes code. build makes a new page or component, following a design file when there is one; review finds problems and reports them with positions and measured values; explore builds two or three structurally different directions to choose from; research studies how good products solve one problem and gives one recommendation, or explains how a site or effect was built; polish improves an interface round by round; states checks real states, worst-case data, widths, phones, and keyboard use; motion decides whether something should move and builds, fixes, or removes it; system extracts rules into DESIGN.md and merges one-off styles. They share one rule library with rendered good and bad examples, eight style specimens, a table that settles conflicting advice, and two read-only page scripts.",
+    "longDescription": "Design Next packages eight skills for product interfaces. Seven run only on command. Review can also start when you ask for a judgment on an interface and never changes code. Build creates a page or component and checks the main task. Review reports usability issues with evidence and fixes. Explore compares clickable options and leaves the choice to you. Research recommends an approach or explains how a site or effect was built. Polish compares the same tasks before and after changes. States checks edge cases, interrupted operations, recovery, screen sizes, and keyboard use. Motion helps decide what should move and tests interruptions. System documents design rules and consolidates styles. The skills share examples, eight style specimens, and three browser scripts.",
     "developerName": "BlueSkyXN",
     "category": "Productivity",
     "capabilities": [

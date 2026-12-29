@@ -2,7 +2,7 @@
 <!--
   正反例子：同样的内容，左边是常见写法，右边是改过的写法。直接用浏览器打开。
   地址加 ?side=bad 或 ?side=good 只看一边。反例里的毛病是故意留的，也用来检查 ../scripts/measure.js：
-  只看反例时应当报出渐变、小标签、图标方块、卡片套卡片、被压窄的名称、只有占位符的输入框、没格式化的值等，只看正例时这些都不出现。
+  只看反例时应当报出渐变、小标签、图标方块、卡片套卡片、被压窄的名称、只有占位符的输入框、没格式化的值、拆开的数字和单位、硬做的斜体等，只看正例时这些都不出现。
 -->
 <html lang="zh-CN">
 <head>
@@ -64,7 +64,7 @@
   /* 3 列表行 */
   .b-row { padding: 10px 0; border-bottom: 1px solid #ddd; } .b-row span { display: block; }
   .g-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 10px 0; } .g-row + .g-row { border-top: 1px solid var(--line); } .g-row > :nth-child(even) { text-align: end; }
-  .g-state::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 50%; background: #8a929c; } .g-state.late { color: var(--warn); } .g-state.late::before { background: var(--warn); }
+  .g-state { white-space: nowrap; } .g-state::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 50%; background: #8a929c; } .g-state.late { color: var(--warn); } .g-state.late::before { background: var(--warn); }
 
   /* 4 表格 */
   .stage table { width: 100%; border-collapse: collapse; }
@@ -85,6 +85,14 @@
   /* 7 圆角 */
   .corner { max-width: 128px; padding: 8px; background: #cfd8e6; } .corner div { height: 56px; border-radius: 12px; background: #fff; }
   .b-corner { border-radius: 12px; } .g-corner { border-radius: 20px; }
+
+  /* 文字分级 */
+  .levels h3, .levels h4, .levels p { margin: 0; } .levels h4 { margin-top: 16px; } .levels p { margin-top: 4px; }
+  .b-level h3 { font-size: 16px; font-weight: 400; } .b-level h4 { font-size: 15px; font-weight: 400; }
+  .g-level h3 { font-size: 16px; font-weight: 600; } .g-level h4 { font-size: 14px; font-weight: 600; }
+
+  /* 短标题换行。宽度刚好放不下最后一个字，各种系统字体下都会断在同一处 */
+  .short { width: 11.3em; margin: 0; font-size: 20px; line-height: 1.4; font-weight: 600; } .keep { white-space: nowrap; }
 
   /* 8 空状态 */
   .b-empty { padding: 24px 0; text-align: center; color: #a3aab5; } .b-empty span { display: block; font-size: 48px; }
@@ -203,6 +211,18 @@
 <div class="both">
 <figure class="bad"><figcaption>反例</figcaption><div class="stage" inert><div class="corner b-corner"><div></div></div></div></figure>
 <figure class="good"><figcaption>正例</figcaption><div class="stage" inert><div class="corner g-corner"><div></div></div></div></figure>
+</div></section>
+
+<section class="pair"><h2>标题和正文</h2><p>16、15、14 都是常规体，看不出谁管谁。少用一种字号，标题加粗。中文没有斜体，写了也只是把字推歪。</p>
+<div class="both">
+<figure class="bad"><figcaption>反例</figcaption><div class="stage" inert><div class="levels b-level"><h3>设备点检</h3><h4>开机前</h4><p>检查气压和冷却液，<em>低于下限不要开机</em>。</p><h4>运行中</h4><p>每两小时记录一次主轴温度。</p></div></div></figure>
+<figure class="good"><figcaption>正例</figcaption><div class="stage" inert><div class="levels g-level"><h3>设备点检</h3><h4>开机前</h4><p>检查气压和冷却液，<strong>低于下限不要开机</strong>。</p><h4>运行中</h4><p>每两小时记录一次主轴温度。</p></div></div></figure>
+</div></section>
+
+<section class="pair"><h2>短标题换行</h2><p>没有溢出，单位却单独掉到第二行。把数字和单位包在一起，要换行就一起换。</p>
+<div class="both">
+<figure class="bad"><figcaption>反例</figcaption><div class="stage" inert><h3 class="short">上海工厂设备点检 1284 台</h3></div></figure>
+<figure class="good"><figcaption>正例</figcaption><div class="stage" inert><h3 class="short">上海工厂设备点检 <span class="keep number">1,284 台</span></h3></div></figure>
 </div></section>
 
 <section class="pair"><h2>没有结果</h2><p>用户筛选之后看到“暂无数据”，会以为东西丢了。写出查的是什么，再给一条出路。</p>

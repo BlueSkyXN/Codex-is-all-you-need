@@ -1,0 +1,20 @@
+{
+  "name": "computer-use-on-demand",
+  "version": "0.2.0",
+  "description": "On-demand macOS desktop actions for local MCP clients, with a bounded runtime lifetime.",
+  "author": {
+    "name": "BlueSkyXN",
+    "url": "https://github.com/BlueSkyXN"
+  },
+  "homepage": "https://github.com/BlueSkyXN/Codex-is-all-you-need/tree/main/plugins/computer-use-on-demand",
+  "repository": "https://github.com/BlueSkyXN/Codex-is-all-you-need",
+  "license": "GPL-3.0-only",
+  "keywords": [
+    "codex",
+    "macos",
+    "computer-use",
+    "mcp",
+    "desktop-automation",
+    "workflow"
+  ]
+}

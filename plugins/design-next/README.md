@@ -56,8 +56,9 @@ this plugin rather than as separate uploads.
 Each is a single file; open it in a browser.
 
 - [Good and bad examples](skills/uxuidesign-review/assets/examples.html):
-  nineteen pairs with the same content, from hierarchy, type, and forms to
-  number formats, failed loads, and overflow.
+  twenty-one pairs covering hierarchy, forms, number formats, failed loads, and overflow.
+  Compare [heading spacing](skills/uxuidesign-review/assets/examples.html#grouping) and
+  [inline code wrapping](skills/uxuidesign-review/assets/examples.html#inline-code) with the same text on each side.
 - [A finished list page](skills/uxuidesign-build/assets/list-page.html): filters,
   selection across pages, a dialog with validation and saving, and loading,
   empty, and failed states you can switch to.

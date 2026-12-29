@@ -532,6 +532,12 @@ test('style picker keyboard focus contrasts with both the selection and the tool
   }
 });
 
+test('polish lab keeps daily values and gaps across chart styles, filters and stages', async t => {
+  const page = await fixture(t, 'polish-lab.html', read(join(skills, 'uxuidesign-polish/assets/polish-lab.html')));
+  await page.goto(origin + '/polish-lab.html');
+  await load(join(__dirname, 'design_next_polish.js'))(page);
+});
+
 test('motion lab replays transitions, submission, count and stale responses', async t => {
   const page = await fixture(t, 'motion-lab.html', read(join(skills, 'uxuidesign-motion/assets/motion-lab.html')));
   await page.goto(origin + '/motion-lab.html');

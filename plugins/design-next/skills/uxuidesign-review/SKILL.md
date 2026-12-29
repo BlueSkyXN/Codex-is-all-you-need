@@ -2,8 +2,8 @@
 name: uxuidesign-review
 description: "评审产品界面并给出问题清单，不改代码。检查任务能否完成、信息是否误导、视觉层次、组件状态、键盘操作和动效，也核对设计稿差异。每条写清位置、证据、影响和改法。只在用户明确要求评价界面时使用，例如“看看这个界面哪里不好”“设计走查”“UI review”“和设计稿对一下”，或输入 $design-next:uxuidesign-review、/design-next:uxuidesign-review。写功能、改样式、修缺陷时不用，改完界面后也不自动跟一次评审。"
 metadata:
-  version: "0.3"
-  updated: "2026-12-27"
+  version: "0.4"
+  updated: "2026-12-29"
 ---
 
 # 界面评审

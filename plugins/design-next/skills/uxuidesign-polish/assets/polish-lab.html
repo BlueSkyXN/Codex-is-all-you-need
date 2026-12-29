@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>看板精修对照 · Design Next</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  :root {
+    --ink: #17243a; --muted: #52647b; --rule: #dce3ec; --blue: #2058cf;
+    --soft: #eaf1ff; --warn: #9e4208; --paper: #fff;
+    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink); background: #f3f6fa;
+  }
+  body, h1, h2, h3, p, dl, dd, figure { margin: 0; }
+  h1, h2, h3, strong, b { font-weight: 600; }
+  h1, h3 { font-size: 16px; }
+  h2 { font-size: 23px; line-height: 1.3; }
+  small { font-size: 12px; }
+  button, select { font: inherit; color: inherit; cursor: pointer; }
+  button, select, .segment { border: 1px solid #bbc7d7; border-radius: 8px; background: white; }
+  button, select { min-height: 36px; padding: 5px 12px; }
+  button:hover, select:hover, summary:hover { color: var(--blue); }
+  :focus-visible, label:has(input:focus-visible) { outline: 3px solid #153e99; outline-offset: 3px; }
+  .row, .segment, .actions, .identity, .steps, .step, .toggle { display: flex; align-items: center; gap: 12px; }
+  .row { flex-wrap: wrap; justify-content: space-between; }
+  .segment { padding: 3px; gap: 2px; border: none; background: #edf1f6; }
+  .segment button { padding: 3px 11px; min-height: 30px; font-size: 13px; border: 0; border-radius: 6px; background: transparent; }
+  .segment [aria-pressed=true] { background: white; box-shadow: 0 1px 4px #1a324926; color: var(--blue); font-weight: 600; }
+  .toggle { gap: 6px; justify-content: center; }
+  .toggle[aria-pressed=true] { background: var(--soft); color: #174bb7; border-color: var(--blue); }
+  .toggle svg { width: 17px; height: 17px; stroke: currentColor; stroke-width: 1.6; fill: none; }
+  .wrap { width: min(1152px, 94%); margin: auto; }
+  header { background: white; border-bottom: 1px solid var(--rule); }
+  header .wrap { padding-block: 16px; }
+  .identity { gap: 9px; }
+  .identity strong { font-size: 17px; letter-spacing: -.5px; }
+  .identity h1 { border-left: 1px solid #c3cddd; padding-left: 16px; margin-left: 7px; }
+  main { padding-block: 26px 40px; }
+  .steps { flex: 1; max-width: 790px; gap: 0; }
+  .step { background: none; border: 0; gap: 8px; padding: 3px; color: var(--muted); white-space: nowrap; }
+  .step b { display: grid; place-items: center; font-size: 13px; border: 1px solid #bcc9dc; width: 28px; height: 28px; border-radius: 50%; }
+  .step[aria-pressed=true] { color: var(--blue); font-weight: 600; }
+  .step[aria-pressed=true] b { color: white; border-color: var(--blue); background: var(--blue); }
+  .steps i { flex: 1; height: 1px; background: #c7d1df; margin: 0 12px; }
+  .scenario { color: var(--muted); display: flex; gap: 10px; align-items: center; }
+  select { border-color: #79899f; font-size: 16px; }
+  .scenario select { color: var(--ink); }
+  #lesson { margin: 12px 0 20px; color: var(--muted); }
+  .sheets { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .sheets.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sheet { container-type: inline-size; width: 100%; min-width: 0; }
+  .phone .sheet { max-width: 390px; justify-self: center; }
+  .phone.pair { max-width: 800px; margin: auto; }
+  .caption { font-weight: 600; margin: 0 0 8px; }
+  .board {
+    --pad: 32px;
+    background: var(--paper); border: 1px solid var(--rule); border-radius: 16px;
+    box-shadow: 0 3px 10px #25345208; padding: 26px var(--pad) 0;
+  }
+  .board-head { padding-bottom: 22px; border-bottom: 1px solid var(--rule); }
+  .board-head p { color: var(--muted); margin-top: 6px; font-size: 13px; }
+  .metrics { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; align-items: center; padding: 24px 0; gap: 16px; }
+  .metric { min-width: 0; }
+  .metric + .metric { padding-left: 24px; border-left: 1px solid var(--rule); }
+  dt { color: var(--muted); font-size: 13px; }
+  dd { line-height: 1.2; margin-top: 5px; font-size: 27px; font-weight: 600; }
+  dd span { white-space: nowrap; }
+  .metric:first-child dd { display: flex; gap: 6px 14px; align-items: baseline; flex-wrap: wrap; color: var(--blue); font-size: 42px; }
+  .change { font-size: 13px; line-height: 1.45; letter-spacing: normal; font-weight: 500; color: var(--muted); }
+  .rise { color: var(--warn); }
+  .fall { color: #07664d; }
+  .plots { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 30px; border-block: 1px solid var(--rule); padding: 24px 0; }
+  .plots > * { min-width: 0; }
+  .reasons { border-left: 1px solid var(--rule); padding-left: 30px; }
+  .reasons p, .chart-note { font-size: 13px; color: var(--muted); margin-top: 12px; }
+  .reasons h3 { min-height: 36px; display: flex; align-items: center; }
+  .bar { margin-top: 20px; }
+  .track { height: 9px; margin-top: 7px; border-radius: 3px; background: #eaf0f7; }
+  .track i { display: block; height: 100%; background: var(--blue); border-radius: inherit; }
+  .plot { position: relative; height: 178px; margin: 36px max(16px, 4.5%) 38px 39px; }
+  .axis, .limit { position: absolute; width: 100%; border-top: 1px solid #e1e7f0; }
+  .axis span { position: absolute; right: calc(100% + 10px); transform: translateY(-55%); color: var(--muted); font-size: 12px; }
+  .limit { top: 50%; border-top: 1.5px dashed #b05d1d; }
+  .curve { position: absolute; width: 100%; height: 100%; overflow: visible; color: var(--blue); }
+  .curve path { stroke: currentColor; stroke-width: 2.6; fill: none; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  /* 12 天之间有 11 段。首尾各加半段点击区，让单选框的中心落在折线端点。 */
+  .days { position: absolute; inset: 0 calc(-50% / 11); display: grid; grid-template-columns: repeat(12, 1fr); }
+  .day { cursor: pointer; position: relative; min-width: 0; text-align: center; }
+  .day input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; width: 100%; height: calc(100% + 30px); }
+  .day .tick, .dot, .tip { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; }
+  .tick { top: calc(100% + 9px); font-size: 12px; white-space: nowrap; color: var(--muted); }
+  .tick::after { content: "日"; }
+  .dot { top: var(--y); transform: translate(-50%, -50%); width: 8px; height: 8px; border: 2px solid var(--blue); background: #fff; border-radius: 50%; }
+  .day:has(:checked)::before { content: ""; position: absolute; inset: 0 50% 0 auto; border-left: 1px dashed #768fb3; }
+  .day:has(:checked) .dot { background: var(--blue); border-color: white; width: 13px; height: 13px; box-shadow: 0 0 0 1px var(--blue); }
+  .day:has(:checked) .tick { color: var(--blue); font-weight: 700; }
+  .day.gap { background: repeating-linear-gradient(135deg,#f0f3f9 0 4px,#dbe2ef 4px 5px); }
+  .tip { top: var(--y); transform: translate(-50%, calc(-100% - 11px)); background: var(--ink); color: white; font-size: 12px; border-radius: 5px; padding: 3px 8px; white-space: nowrap; z-index: 1; }
+  .day:nth-child(1) .tip { transform: translate(-28%, calc(-100% - 11px)); }
+  .day:last-child .tip { transform: translate(-74%, calc(-100% - 11px)); }
+  .day:not(:has(:checked), .gap) .tip { display: none; }
+  .gap:not(:has(:checked)) .tip { background: white; color: var(--muted); border: 1px solid #c5d0df; }
+  @media (hover: hover) {
+    .days:not(:has(:focus-visible)) .day:hover .tip { display: block; }
+    .days:not(:has(:focus-visible)):has(.day:hover) .day:not(:hover) .tip { display: none; }
+  }
+  .plot.raw .dot { width: 12px; height: 12px; background: var(--blue); border-color: white; }
+  .plot.raw .axis { border-color: #a0aabd; }
+  .plot.raw .curve path { stroke-width: 4; }
+  .chart-note { display: flex; gap: 8px 16px; align-items: baseline; flex-wrap: wrap; }
+  .date-picker { display: none; }
+  .key::before { content: ""; display: inline-block; width: 18px; margin-right: 6px; border-top: 2px dashed #b05d1d; vertical-align: middle; }
+  .warning { background: #fff2df; color: #753408; border-radius: 6px; padding: 9px 12px; margin-top: 12px; font-size: 13px; }
+  details { padding-block: 8px; }
+  summary { cursor: pointer; width: fit-content; color: #2c4363; font-weight: 500; line-height: 38px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+  th, td { padding: 8px 4px; text-align: right; border-bottom: 1px solid var(--rule); }
+  th { font-weight: 500; }
+  th:first-child { text-align: left; }
+  tr.selected { color: #174795; background: var(--soft); }
+  .message { padding: 48px 0; text-align: center; }
+  .message p { margin: 7px 0 16px; color: var(--muted); }
+  /* 前两幅保留多余的边线和底色，图形仍取自同一份明细。 */
+  [data-stage="1"] .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; }
+  [data-stage="1"] .metric:first-child dd { font-size: 27px; }
+  [data-stage="1"] .change { flex-basis: 100%; }
+  .busy { background: #f8f9ff; }
+  .busy .metric, .busy .plots > * { padding: 16px; border: 1px solid #a6b9ec; border-radius: 15px; background: white; box-shadow: 0 5px 10px #254aa310; }
+  .busy .metric:nth-child(even) dd { color: #6451ac; }
+  .busy .metric:nth-child(odd) dd, .busy h3 { color: #2353be; }
+  .busy .plots { gap: 14px; padding-top: 0; border: none; }
+  .busy details { margin-top: 14px; }
+  @container (max-width: 850px) {
+    .board { --pad: 22px; padding-top: 20px; }
+    .plots { grid-template-columns: 1fr; gap: 22px; }
+    .reasons { border: none; border-top: 1px solid var(--rule); padding: 16px 0 0; }
+    .bar { margin-top: 12px; }
+    .metrics { grid-template-columns: 1.65fr 1fr 1fr 1fr; }
+    .metric + .metric { padding-left: 14px; }
+    .metric:first-child dd { font-size: 34px; }
+    .busy .metric { padding: 12px; }
+  }
+  @container (max-width: 650px) {
+    .board { --pad: 17px; border-radius: 12px; padding-top: 17px; }
+    .board-head { gap: 8px; padding-bottom: 14px; }
+    .metrics, [data-stage="1"] .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding-block: 16px; }
+    .board:not(.busy) .metric + .metric { border: 0; padding: 0; }
+    dd, [data-stage="1"] .metric:first-child dd { font-size: 22px; }
+    .metric:first-child dd { gap: 3px 8px; font-size: 29px; }
+    .change { font-size: 12px; }
+    .busy .metric, .busy .plots > * { padding: 10px; }
+    .plots { padding: 18px 0; }
+    .bars { font-size: 13px; }
+    .plot { margin-left: 30px; height: 155px; }
+    .axis span { right: calc(100% + 5px); }
+    .tick::after { content: ""; }
+    .day .tip { top: 6px; }
+    .gap:not(:has(:checked)) .tip { top: 88%; }
+    th, td { font-size: 12px; padding-inline: 2px; }
+  }
+  @container (max-width: 440px) {
+    .change { flex-basis: 100%; }
+    .metric:first-child { grid-column: 1 / -1; }
+    .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 6px; }
+    .metric:first-child dd { flex-wrap: wrap; gap: 4px 10px; }
+    .metric:first-child .change { flex-basis: auto; }
+    [data-stage="1"] .metric:first-child { grid-column: auto; }
+    .busy .metric { padding: 8px 6px; }
+    .busy .metric dd { font-size: 18px; }
+    .busy .metric:first-child .change { flex-basis: 100%; }
+    .tick { font-size: 11px; }
+    .segment button { padding-inline: 8px; min-height: 34px; }
+    .plot { margin-top: 34px; }
+    .chart-note { font-size: 12px; justify-content: space-between; align-items: center; }
+    .how { display: none; }
+    .date-picker { display: block; padding: 4px; }
+  }
+  @media (max-width: 920px) {
+    .steps { flex-basis: 100%; max-width: none; }
+    .scenario { margin-top: 2px; }
+    .sheets.pair { grid-template-columns: minmax(0, 1fr); }
+    .wrap { width: min(94%, 760px); }
+    main { padding-top: 14px; }
+    #lesson { font-size: 13px; margin-block: 10px 14px; }
+  }
+  @media (max-width: 620px) {
+    header .wrap { padding-block: 12px; }
+    .actions { justify-content: space-between; width: 100%; }
+    .steps i { margin: 0 3px; }
+    .step { flex-direction: column; font-size: 12px; gap: 4px; }
+    .step b { width: 25px; height: 25px; }
+    .steps i { align-self: flex-start; margin-top: 15px; }
+    .scenario select { padding: 4px 8px; }
+    .toggle { padding-inline: 9px; font-size: 13px; }
+  }
+</style>
+<header>
+  <div class="wrap row">
+    <div class="identity">
+      <svg aria-hidden="true" width="27" height="27" viewBox="0 0 28 28" fill="none">
+        <rect width="28" height="28" rx="7" fill="#2058cf"/>
+        <path d="M6 21V7h4l8 9V7h4v14h-4l-8-9v9z" fill="white"/>
+      </svg>
+      <strong>Design Next</strong><h1>看板精修对照</h1>
+    </div>
+    <div class="actions">
+      <button type="button" class="toggle" id="phone" aria-pressed="false">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><rect x="4.5" y="1.5" width="11" height="17" rx="2"/><path d="M8 15.5h4"/></svg>手机宽度
+      </button>
+      <button type="button" class="toggle" id="compare" aria-pressed="false">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><rect x="1.5" y="3" width="17" height="14" rx="2"/><path d="M10 3v14"/></svg>与原稿对照
+      </button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="row">
+    <div class="steps" role="group" aria-label="精修阶段">
+      <button class="step" data-stage="1"><b>1</b>原稿</button><i></i>
+      <button class="step" data-stage="2"><b>2</b>分组</button><i></i>
+      <button class="step" data-stage="3"><b>3</b>降噪</button><i></i>
+      <button class="step" data-stage="4"><b>4</b>图表</button><i></i>
+      <button class="step" data-stage="5"><b>5</b>定稿</button>
+    </div>
+    <label class="scenario">示例数据
+      <select id="scenario">
+        <option value="full">完整记录</option>
+        <option value="gap" selected>部分缺测</option>
+        <option value="empty">暂无订单</option>
+        <option value="failed">加载失败</option>
+      </select>
+    </label>
+  </div>
+  <p id="lesson" role="status"></p>
+  <div class="sheets"></div>
+</main>
+<template id="sheet">
+  <section class="sheet">
+    <div class="caption"></div>
+    <div class="board">
+      <div class="row board-head">
+        <div><h2>配送时效</h2><p class="scope"></p></div>
+        <div role="group" aria-label="配送区域" class="segment">
+          <button data-zone="0">东区</button><button data-zone="1">西区</button>
+        </div>
+      </div>
+      <div class="message" hidden><h3></h3><p></p><button></button></div>
+      <div class="results">
+        <dl class="metrics" aria-live="polite" aria-atomic="true">
+          <div class="metric"><dt></dt><dd><span class="rate"></span><small class="change"></small></dd></div>
+          <div class="metric"><dt>延误订单</dt><dd class="late"></dd></div>
+          <div class="metric"><dt>签收订单</dt><dd class="total"></dd></div>
+          <div class="metric"><dt>预警线</dt><dd>4.0%</dd></div>
+        </dl>
+        <div class="plots">
+          <figure>
+            <div class="row">
+              <h3>每日延误率</h3>
+              <div class="segment modes" role="group" aria-label="图表画法">
+                <button data-mode="raw">默认图</button><button data-mode="wrong">误导图</button><button data-mode="clean">精修图</button>
+              </div>
+            </div>
+            <p class="warning" hidden></p>
+            <div class="plot">
+              <div class="grid" aria-hidden="true"></div>
+              <svg aria-hidden="true" class="curve" viewBox="0 0 110 80" preserveAspectRatio="none"><path/></svg>
+              <div class="days" role="radiogroup" aria-label="选择日期查看明细"></div>
+            </div>
+            <figcaption class="chart-note">
+              <span class="key">预警线 4.0%</span>
+              <span class="how">点选日期或用方向键查看当日数据</span>
+              <select class="date-picker" aria-label="查看日期"></select>
+            </figcaption>
+          </figure>
+          <section class="reasons"><h3></h3><div class="bars"></div><p></p></section>
+        </div>
+        <details><summary>每日明细</summary>
+          <table><thead><tr><th scope="col">日期</th><th scope="col">签收单</th><th scope="col">延误单</th><th scope="col">延误率</th></tr></thead><tbody></tbody></table>
+        </details>
+      </div>
+    </div>
+  </section>
+</template>
+<script>
+  // 每天依次记录签收单数和三类延误单数。缺测按场景叠加，不修改明细。
+  const data = [
+    [[500,7,4,2], [500,9,6,4], [500,4,5,7], [500,0,0,0], [500,9,12,3], [500,7,5,4],
+     [500,9,6,3], [500,11,13,4], [500,4,9,6], [500,17,12,7], [500,8,11,6], [500,16,10,5]],
+    [[1000,10,25,12], [1000,7,9,4], [1000,9,14,5], [1000,10,16,6], [1000,15,27,15], [1000,17,24,4],
+     [1000,0,0,0], [1000,8,21,4], [1000,13,18,7], [1000,12,19,17], [1000,10,14,7], [1000,5,9,4]]
+  ];
+  const lessons = [
+    '四块数字一样醒目。试着找出哪一天延误率最高，再查这一天的主要原因。',
+    '让延误率领先，签收量、延误量和预警线退后。选中日期后，原因和明细跟着更新。',
+    '去掉每个数字的外框和阴影。保留预警线、选中日期和缺测标记，它们各有含义。',
+    '减轻网格和普通数据点，突出选中值。切到误导图，比较折线和同一天的明细。',
+    '把重复说明缩成统计范围。试着点选零值和缺测日，看折线、读数和延误原因如何对应。'
+  ];
+  const sheets = document.querySelector('.sheets');
+  const scenario = document.querySelector('#scenario');
+  const phone = document.querySelector('#phone');
+  const compare = document.querySelector('#compare');
+  // 延误率以千分之一为单位，6.2% 记作 62。横轴每天 10 格，纵轴 0 至 80 对应 0% 至 8%。
+  const percent = rate => (rate / 10).toFixed(1) + '%';
+  const date = index => `6 月 ${index + 1} 日`;
+  const value = day => day ? percent(day.rate) : '缺测';
+  const current = createSheet('current');
+  const original = createSheet('original');
+  let stage = 5, zone = 0, selected = 11, mode = 'clean';
+
+  function createSheet(id) {
+    const sheet = document.querySelector('#sheet').content.firstElementChild.cloneNode(true);
+    sheet.id = id;
+    if (id === 'original') sheet.querySelector('.metrics').removeAttribute('aria-live');
+    const picker = sheet.querySelector('.date-picker');
+    const grid = sheet.querySelector('.grid');
+    for (let tick = 8; tick >= 0; tick -= 2) {
+      grid.insertAdjacentHTML('beforeend', `<div class="axis" style="top:${(8 - tick) * 12.5}%"><span>${tick}%</span></div>`);
+    }
+    grid.insertAdjacentHTML('beforeend', '<div class="limit"></div>');
+    for (let i = 0; i < 12; i++) {
+      picker.add(new Option(date(i), i));
+      sheet.querySelector('.days').insertAdjacentHTML('beforeend', `
+        <label class="day">
+          <input type="radio" name="${id}-day" value="${i}">
+          <i class="dot"></i><span class="tip" aria-hidden="true"></span><span class="tick">${i+1}</span>
+        </label>`);
+    }
+    picker.onchange = sheet.querySelector('.days').onchange = event => {
+      selected = Number(event.target.value);
+      render();
+    };
+    for (const button of sheet.querySelectorAll('[data-zone]')) {
+      button.onclick = () => { zone = Number(button.dataset.zone); render(); };
+    }
+    for (const button of sheet.querySelectorAll('[data-mode]')) {
+      button.onclick = () => { mode = button.dataset.mode; render(); };
+    }
+    sheet.querySelector('.message button').onclick = () => {
+      scenario.value = 'full';
+      render();
+      sheet.querySelector('input:checked').focus();
+    };
+    return sheet;
+  }
+
+  function records() {
+    return data[zone].map(([total, ...causes], i) => {
+      if (scenario.value === 'gap' && i === (zone ? 10 : 5)) return null;
+      const late = causes.reduce((a, b) => a + b, 0);
+      return { total, causes, late, rate: 1000 * late / total };
+    });
+  }
+
+  function draw(sheet, days, style) {
+    const plot = sheet.querySelector('.plot');
+    sheet.querySelector('.date-picker').value = selected;
+    const wrong = style === 'wrong';
+    plot.className = 'plot ' + style;
+    // 反例故意用邻近日值的均值冒充当天读数。其他面板始终直接读取原始记录。
+    const points = days.map((day, i) => {
+      if (!wrong) return day?.rate ?? null;
+      const nearby = days.slice(Math.max(0, i - 1), i + 2).filter(Boolean);
+      return Math.round(nearby.reduce((sum, d) => sum + d.rate, 0) / nearby.length);
+    });
+    const warning = sheet.querySelector('.warning');
+    warning.hidden = !wrong;
+    warning.textContent = wrong
+      ? `反例 · 用邻近几天的均值冒充当天读数。${date(selected)}图上 ${percent(points[selected])}，实际${value(days[selected])}。` : '';
+    let path = '';
+    plot.querySelectorAll('.day').forEach((label, i) => {
+      const rate = points[i];
+      if (rate !== null) {
+        const start = i === 0 || points[i - 1] === null;
+        path += `${start ? 'M' : 'L'}${10 * i},${80 - rate}`;
+      }
+      label.classList.toggle('gap', rate === null);
+      label.style.setProperty('--y', rate === null ? '49%' : `${100 - rate * 1.25}%`);
+      label.querySelector('.dot').hidden = rate === null;
+      const tip = rate === null ? '缺测' : percent(rate);
+      label.querySelector('.tip').textContent = tip;
+      const input = label.querySelector('input');
+      input.checked = i === selected;
+      input.setAttribute('aria-label', `${date(i)}，${wrong ? '误导图 ' + tip + '，实际' : ''}${value(days[i])}`);
+    });
+    plot.querySelector('path').setAttribute('d', path);
+  }
+
+  function showDay(sheet, days) {
+    const day = days[selected];
+    const yesterday = days[selected - 1];
+    const change = sheet.querySelector('.change');
+    sheet.querySelector('dt').textContent = `${date(selected)}延误率`;
+    sheet.querySelector('.rate').textContent = value(day);
+    sheet.querySelector('.late').textContent = day ? day.late + ' 单' : '缺测';
+    sheet.querySelector('.total').textContent = day ? day.total + ' 单' : '缺测';
+    change.className = 'change';
+    if (!day) change.textContent = '当日未回传';
+    else if (!yesterday) change.textContent = selected ? '前一日缺测' : '无前一日数据';
+    else {
+      const delta = day.rate - yesterday.rate;
+      change.textContent = delta
+        ? `较前一日${delta > 0 ? '高' : '低'} ${(Math.abs(delta) / 10).toFixed(1)} 个百分点` : '与前一日持平';
+      if (delta) change.classList.add(delta > 0 ? 'rise' : 'fall');
+    }
+    const reasons = sheet.querySelector('.reasons');
+    reasons.querySelector('h3').textContent = `${date(selected)}延误原因`;
+    reasons.querySelector('p').textContent = !day ? '当日记录未回传，无法统计原因。'
+      : day.late ? `共 ${day.late} 单，每单只计一个主要原因。` : '当天签收的订单均按时送达。';
+    const names = ['出库晚点', '干线运输', '末端派送'];
+    reasons.querySelector('.bars').innerHTML = day?.late ? day.causes.map((count, i) => `
+      <div class="bar">
+        <div class="row"><span>${names[i]}</span><b>${count} 单</b></div>
+        <div class="track" aria-hidden="true"><i style="width:${count / day.late * 100}%"></i></div>
+      </div>`).join('') : '';
+    sheet.querySelector('tbody').innerHTML = days.map((d, i) => `
+      <tr class="${i === selected ? 'selected' : ''}">
+        <th scope="row">${date(i)}</th>
+        ${d ? `<td>${d.total}</td><td>${d.late}</td><td>${value(d)}</td>` : '<td colspan="3">缺测</td>'}
+      </tr>`).join('');
+  }
+
+  function panel(sheet, step, style, days) {
+    const name = document.querySelector(`button[data-stage="${step}"]`).lastChild.textContent;
+    sheet.setAttribute('aria-label', name);
+    sheet.querySelector('.caption').hidden = !sheets.classList.contains('pair');
+    sheet.querySelector('.caption').textContent = name;
+    const board = sheet.querySelector('.board');
+    board.dataset.stage = step;
+    board.classList.toggle('busy', step < 3);
+    sheet.querySelector('.scope').textContent = '6 月 1 日至 12 日 · ' +
+      (step < 5 ? '本看板为您汇总这段时间的配送情况，仅统计已签收订单' : '仅统计已签收订单');
+    for (const button of sheet.querySelectorAll('[data-zone]')) {
+      button.setAttribute('aria-pressed', Number(button.dataset.zone) === zone);
+    }
+    const message = sheet.querySelector('.message');
+    const failed = scenario.value === 'failed';
+    const empty = failed || scenario.value === 'empty';
+    message.hidden = !empty;
+    sheet.querySelector('.results').hidden = empty;
+    if (empty) {
+      message.querySelector('h3').textContent = failed ? '配送记录加载失败' : '这段时间没有签收订单';
+      message.querySelector('p').textContent = failed ? '暂时无法计算延误率。' : '没有可用于统计的订单。';
+      message.querySelector('button').textContent = failed ? '模拟重试成功' : '查看有订单的示例';
+      return;
+    }
+    sheet.querySelector('.modes').hidden = sheet === original;
+    for (const button of sheet.querySelectorAll('[data-mode]')) {
+      button.setAttribute('aria-pressed', button.dataset.mode === style);
+    }
+    draw(sheet, days, style);
+    showDay(sheet, days);
+  }
+
+  function render() {
+    const days = records();
+    const pair = sheets.classList.contains('pair');
+    compare.setAttribute('aria-pressed', pair);
+    phone.setAttribute('aria-pressed', sheets.classList.contains('phone'));
+    for (const button of document.querySelectorAll('.step')) {
+      button.setAttribute('aria-pressed', Number(button.dataset.stage) === stage);
+    }
+    const notes = {
+      empty: '没有签收订单时，延误率没有分母。页面保留查询条件，不绘制零值曲线。',
+      failed: '加载失败时，读者还无法判断有没有订单。重试后再显示指标和图表。'
+    };
+    document.querySelector('#lesson').textContent = notes[scenario.value] || lessons[stage - 1];
+    if (pair) {
+      if (!original.isConnected) sheets.prepend(original);
+      panel(original, 1, 'raw', days);
+    } else original.remove();
+    panel(current, stage, mode, days);
+  }
+
+  for (const button of document.querySelectorAll('.step')) {
+    button.onclick = () => {
+      stage = Number(button.dataset.stage);
+      if (stage === 1) sheets.classList.remove('pair');
+      mode = stage < 4 ? 'raw' : 'clean';
+      render();
+    };
+  }
+  phone.onclick = () => { sheets.classList.toggle('phone'); render(); };
+  compare.onclick = () => {
+    if (stage === 1) { stage = 5; mode = 'clean'; }
+    sheets.classList.toggle('pair');
+    render();
+  };
+  scenario.onchange = render;
+  sheets.append(current);
+  render();
+</script>
+</html>

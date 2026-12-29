@@ -115,7 +115,8 @@ stage or commit it unless the project tracks such files, and name its location
 in the report. Write it in the settings' `language`, or else the language the
 user works in, starting from [the template](../assets/task-template.md).
 
-Keep evidence where it lives (code, tests, CI, PR) and point to it. Raw output
+Keep evidence where it lives (code, tests, CI, PR) and point to it. Include
+the revision, build or environment when it matters for reuse. Raw output
 worth keeping goes in an `evidence/` folder beside the task file.
 
 ### Status
@@ -154,15 +155,15 @@ progress saved along the way.
 
 ### Change procedure
 
-When a requirement or an important decision changes:
+When a requirement or important decision changes, record what replaces it
+and mark the old version as superseded. Trace which decisions, work and
+checks depended on it. Reopen only the affected work.
 
-1. Record the new version and mark the superseded one.
-2. Identify the decisions, completed work, and check results that depend on
-   it.
-3. Re-open the affected work and mark the affected checks for re-running.
-   Earlier passing results stay as history; they no longer prove the changed
-   requirement.
-4. Keep unaffected results.
+Before reusing evidence, check that it still covers the current requirement
+and the relevant code, configuration and environment. Keep unaffected results.
+Treat outdated results as history. Rerun affected checks and any checks the
+project requires for the current revision. If coverage is uncertain, verify
+it or report the gap as unverified.
 
 ## Design records
 

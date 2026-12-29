@@ -152,6 +152,64 @@ const updateRecord = (page, id, fields, snapshot) => page.evaluate(([id, fields,
   sessionStorage.setItem('rows', JSON.stringify(records));
 }, [id, fields, snapshot]);
 
+const storedRows = page => page.evaluate(() => sessionStorage.getItem('rows'));
+const duplicateId = (page, index) => page.evaluate(index => {
+  const records = JSON.parse(sessionStorage.getItem('rows')) ?? sample();
+  // Leave the original last so a Map lookup alone would see an unchanged target.
+  const conflict = { ...records[index + 1], id: records[index].id };
+  const raw = JSON.stringify([conflict, ...records], null, 2);
+  sessionStorage.setItem('rows', raw);
+  return raw;
+}, index);
+
+test('duplicate IDs block the initial read and retry without replacing storage', async t => {
+  const page = await listPage(t);
+  assert.equal(await storedRows(page), null);
+  const raw = await duplicateId(page, 0);
+  await page.reload();
+  assert.equal(await page.locator('[data-id]').count(), 0);
+  assert.match(await page.innerText('#list'), /编号重复/);
+  const retry = page.getByRole('button', { name: '重试' });
+  await retry.click();
+  assert.ok(await storedRows(page) === raw, 'retry changed storage');
+  assert.equal(await page.locator('#todo').textContent(), '');
+  await page.evaluate(() => sessionStorage.setItem('rows', '[]'));
+  await retry.click();
+  assert.match(await page.innerText('#list'), /都派完了/);
+  assert.equal(await storedRows(page), '[]');
+});
+
+test('duplicate IDs outside a pending batch block the entire save and preserve the draft', async t => {
+  const page = await listPage(t);
+  await page.check('input[value="1000"]');
+  await page.check('input[value="1008"]');
+  await page.click('#assign');
+  await page.selectOption('#who', { label: '张敏' });
+  await page.fill('#note', '保留草稿');
+  const raw = await duplicateId(page, 50);
+  await page.click('#ok');
+  await page.locator('#ok:not([aria-disabled])').waitFor({ state: 'attached' });
+  assert.ok(await storedRows(page) === raw, 'save changed storage');
+  assert.equal(await page.locator('#toast').isVisible(), false);
+  assert.match(await page.innerText('#failed'), /编号重复/);
+  assert.equal(await page.inputValue('#note'), '保留草稿');
+  assert.equal(await page.inputValue('#who'), '张敏');
+});
+
+test('duplicate IDs introduced before undo leave both records and the retry action intact', async t => {
+  const page = await listPage(t);
+  await assign(page, 1000, '已核对');
+  const saved = await storedRows(page);
+  assert.equal(JSON.parse(saved).length, 59);
+  const raw = await duplicateId(page, 0);
+  await page.click('#toast button');
+  assert.ok(await storedRows(page) === raw, 'undo changed storage');
+  assert.match(await page.innerText('#toast'), /编号重复/);
+  await page.evaluate(value => sessionStorage.setItem('rows', value), saved);
+  await page.click('#toast button');
+  assert.deepEqual(await assignedIds(page), []);
+});
+
 test('the only undo action stays available while another tab saves and undoes', async t => {
   const first = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));
   await first.clock.install();

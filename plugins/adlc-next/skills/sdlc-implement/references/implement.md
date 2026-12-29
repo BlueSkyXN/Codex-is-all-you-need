@@ -39,6 +39,8 @@ Authorization, task-file, and reporting rules are in
 | Configuration, generated content, or documentation | Validate with the tool that consumes it: parser, generator, build, or link check |
 | Exploratory experiment | State the question and how the result will be judged before running it |
 
+For a critical behavior, ask what plausible mistake could still pass. If the checks leave that risk open, or the check itself is the deliverable, [choose a case that exposes the mistake](verification.md). Reuse a regression test that already fails for that reason.
+
 ## When the plan meets reality
 
 - If the code, an interface, or a dependency differs from the plan, adjust the

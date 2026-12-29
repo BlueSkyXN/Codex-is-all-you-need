@@ -148,7 +148,7 @@ plugins/adlc-next/
 ├── README.md
 └── skills/
     ├── sdlc-solve/            SKILL.md, references/conventions.md, assets/task-template.md
-    ├── sdlc-implement/        SKILL.md, references/implement.md
+    ├── sdlc-implement/        SKILL.md, references/implement.md, references/verification.md
     ├── sdlc-review/           SKILL.md, references/review.md
     ├── sdlc-clarify/          SKILL.md, references/clarify.md
     ├── sdlc-handoff/          SKILL.md, references/handoff.md

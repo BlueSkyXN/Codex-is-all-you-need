@@ -39,6 +39,7 @@ Spend effort in proportion to risk:
    security, and secrets.
 4. **Evidence.** Were the claimed checks run, do they test the claim, and what
    was simulated versus exercised on the real path?
+   If a plausible failure would produce the same evidence, [identify a case that distinguishes the outcomes](../../sdlc-implement/references/verification.md). For example, a write can succeed in memory alone. To assess persistence, look for a fresh read after reopening the store.
 5. **Scope.** Unrelated changes and unnecessary abstraction. Name a concrete
    smaller alternative for each finding; repository-required tests, mirrors,
    migrations, and version updates are constraints, not overhead.
@@ -58,6 +59,8 @@ Give every current requirement and every finding exactly one result:
 
 Keep problems introduced by the change separate from problems that already
 existed.
+
+Judge the check and the behavior separately. A test that accepts a known wrong result has a coverage gap. If other evidence settles the behavior, cite it. Otherwise mark the behavior *cannot judge* and name the missing observation.
 
 ## Output
 

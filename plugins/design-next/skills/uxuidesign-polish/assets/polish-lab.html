@@ -102,7 +102,12 @@
   .day:nth-child(1) .tip { transform: translate(-28%, calc(-100% - 11px)); }
   .day:last-child .tip { transform: translate(-74%, calc(-100% - 11px)); }
   .day:not(:has(:checked), .gap) .tip { display: none; }
-  .gap:not(:has(:checked)) .tip { background: white; color: var(--muted); border: 1px solid #c5d0df; }
+  /* 未选中的缺测标记留在自己的斜纹列内，窄列可分两行，避免遮住邻日的点。 */
+  .gap:not(:has(:checked)) .tip {
+    top: 50%; transform: translate(-50%, -50%);
+    width: min(100%, 2.5em); padding-inline: 0; white-space: normal; line-height: 1.25;
+    background: white; color: var(--muted); border: 1px solid #c5d0df;
+  }
   @media (hover: hover) {
     .days:not(:has(:focus-visible)) .day:hover .tip { display: block; }
     .days:not(:has(:focus-visible)):has(.day:hover) .day:not(:hover) .tip { display: none; }
@@ -158,7 +163,6 @@
     .axis span { right: calc(100% + 5px); }
     .tick::after { content: ""; }
     .day .tip { top: 6px; }
-    .gap:not(:has(:checked)) .tip { top: 88%; }
     th, td { font-size: 12px; padding-inline: 2px; }
   }
   @container (max-width: 440px) {

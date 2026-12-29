@@ -47,6 +47,35 @@ test('passive measurement, focus order, hidden fields and interrupted cleanup', 
   await load(join(__dirname, 'design_next_measure.js'))(page, measure);
 });
 
+test('compound units report the actual wrap once per short text block', async t => {
+  const page = await fixture(t, 'empty', '');
+  await page.setViewportSize({ width: 390, height: 800 });
+  // Let the local font determine the width of each unbreakable part.
+  await page.setContent(`<!doctype html><html lang="zh-CN"><style>
+    p { margin: 0; font: 20px/1.5 sans-serif; width: min-content }
+    span, .kept { white-space: nowrap }
+    .amount, .decimal, .simple { text-align: right }
+    .wide { width: 10em }
+    .digits { word-break: break-all }
+  </style>
+  <p class="amount"><span>99万</span>元</p>
+  <p class="unit">99<span>万元</span></p>
+  <p class="decimal"><span>3.2亿</span>元</p>
+  <p class="simple">5台</p>
+  <p class="scale">99万</p>
+  <p class="multiple">99万元和5台</p>
+  <p class="kept">99万元</p><p class="wide">99万元</p>
+  <p class="manual">99万<br>元</p><p class="digits">12345</p>
+  <p class="long">${'普通正文'.repeat(11)}99万元</p></html>`);
+  const { splitUnits } = (await measure(page)).readability;
+  assert.deepEqual(splitUnits.items.map(item => [item.example.split(' ')[0], item.split]), [
+    ['p.amount', '99万 / 元'], ['p.unit', '99 / 万元'], ['p.decimal', '3.2亿 / 元'],
+    ['p.simple', '5 / 台'], ['p.scale', '99 / 万'], ['p.multiple', '99 / 万元'],
+  ]);
+  assert.equal(splitUnits.total, 6);
+  assert.deepEqual((await page.evaluate(measure, { breaksOnly: true })).splitUnits, splitUnits);
+});
+
 const measuring = 'uxuidesign-review/references/measuring.md';
 for (const interruption of ['bars', 'sheet']) {
   test('glance screenshot restores styles and closes its page on failure at ' + interruption, async t => {
@@ -152,6 +181,64 @@ const updateRecord = (page, id, fields, snapshot) => page.evaluate(([id, fields,
   Object.assign(records.find(row => row.id === id), fields);
   sessionStorage.setItem('rows', JSON.stringify(records));
 }, [id, fields, snapshot]);
+
+const storedRows = page => page.evaluate(() => sessionStorage.getItem('rows'));
+const duplicateId = (page, index) => page.evaluate(index => {
+  const records = JSON.parse(sessionStorage.getItem('rows')) ?? sample();
+  // Leave the original last so a Map lookup alone would see an unchanged target.
+  const conflict = { ...records[index + 1], id: records[index].id };
+  const raw = JSON.stringify([conflict, ...records], null, 2);
+  sessionStorage.setItem('rows', raw);
+  return raw;
+}, index);
+
+test('duplicate IDs block the initial read and retry without replacing storage', async t => {
+  const page = await listPage(t);
+  assert.equal(await storedRows(page), null);
+  const raw = await duplicateId(page, 0);
+  await page.reload();
+  assert.equal(await page.locator('[data-id]').count(), 0);
+  assert.match(await page.innerText('#list'), /编号重复/);
+  const retry = page.getByRole('button', { name: '重试' });
+  await retry.click();
+  assert.ok(await storedRows(page) === raw, 'retry changed storage');
+  assert.equal(await page.locator('#todo').textContent(), '');
+  await page.evaluate(() => sessionStorage.setItem('rows', '[]'));
+  await retry.click();
+  assert.match(await page.innerText('#list'), /都派完了/);
+  assert.equal(await storedRows(page), '[]');
+});
+
+test('duplicate IDs outside a pending batch block the entire save and preserve the draft', async t => {
+  const page = await listPage(t);
+  await page.check('input[value="1000"]');
+  await page.check('input[value="1008"]');
+  await page.click('#assign');
+  await page.selectOption('#who', { label: '张敏' });
+  await page.fill('#note', '保留草稿');
+  const raw = await duplicateId(page, 50);
+  await page.click('#ok');
+  await page.locator('#ok:not([aria-disabled])').waitFor({ state: 'attached' });
+  assert.ok(await storedRows(page) === raw, 'save changed storage');
+  assert.equal(await page.locator('#toast').isVisible(), false);
+  assert.match(await page.innerText('#failed'), /编号重复/);
+  assert.equal(await page.inputValue('#note'), '保留草稿');
+  assert.equal(await page.inputValue('#who'), '张敏');
+});
+
+test('duplicate IDs introduced before undo leave both records and the retry action intact', async t => {
+  const page = await listPage(t);
+  await assign(page, 1000, '已核对');
+  const saved = await storedRows(page);
+  assert.equal(JSON.parse(saved).length, 59);
+  const raw = await duplicateId(page, 0);
+  await page.click('#toast button');
+  assert.ok(await storedRows(page) === raw, 'undo changed storage');
+  assert.match(await page.innerText('#toast'), /编号重复/);
+  await page.evaluate(value => sessionStorage.setItem('rows', value), saved);
+  await page.click('#toast button');
+  assert.deepEqual(await assignedIds(page), []);
+});
 
 test('the only undo action stays available while another tab saves and undoes', async t => {
   const first = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));

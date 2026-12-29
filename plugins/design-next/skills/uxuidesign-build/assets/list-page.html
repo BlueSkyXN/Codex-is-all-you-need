@@ -160,7 +160,9 @@
     const [machine, shop, problems] = MACHINES[(i * 5 + (i >> 3)) % MACHINES.length];
     return { id: 1000 + i, machine, shop, problem: problems[(i >> 1) % problems.length], level: LEVELS[i % 8 === 0 ? 0 : i % 3 === 0 ? 1 : 2], at: NOW - (i * i * 7 + 4) * 6e4, owner: i > 46 ? ['李伟', '张敏'][i % 2] : '' };
   });
+  let duplicateIds = false;
   function readRows() {
+    duplicateIds = false;
     if (state === 'done') return sample().filter((row) => row.owner);
     try {
       const raw = sessionStorage.getItem('rows');
@@ -170,7 +172,10 @@
         row && Number.isSafeInteger(row.id) && LEVELS.includes(row.level) &&
         Number.isFinite(row.at) && Number.isFinite(new Date(row.at).getTime()) &&
         ['machine', 'shop', 'problem', 'owner'].every((key) => typeof row[key] === 'string'));
-      return valid ? saved : null;
+      if (!valid) return null;
+      // 指派和撤销都按编号匹配，重复时无法确定要改哪一条。
+      duplicateIds = new Set(saved.map((row) => row.id)).size !== saved.length;
+      return duplicateIds ? null : saved;
     } catch {
       return null;
     }
@@ -248,7 +253,9 @@
     $('doing').textContent = broken || !rows ? '' : rows.filter((row) => row.owner).length;
     $('filters').hidden = picked.size > 0;
     $('bulk').hidden = picked.size === 0;
-    if (!rows) return say('无法读取此标签页的记录', '请检查浏览器存储设置后重试，或在新标签页打开范例。', '重试', () => refresh(readRows()));
+    if (!rows) return say('无法读取此标签页的记录', duplicateIds
+      ? '记录编号重复，原记录未改动。请核对记录后重试，或在新标签页打开范例。'
+      : '请检查浏览器存储设置后重试，或在新标签页打开范例。', '重试', () => refresh(readRows()));
     if (broken) return say('暂时没有加载出来', '异常记录没有丢失，稍后再试。', '重试', () => { broken = false; draw(); });
     $('order').value = sort;
     const list = matching();
@@ -378,7 +385,9 @@
         return;
       }
     } catch {
-      $('failed').textContent = '浏览器未能保存指派结果，请检查存储设置后重试。填的内容还在。';
+      $('failed').textContent = duplicateIds
+        ? '记录编号重复，本次未指派。请核对记录后重试。填的内容还在。'
+        : '浏览器未能保存指派结果，请检查存储设置后重试。填的内容还在。';
       $('failed').hidden = false;
       return;
     } finally {
@@ -418,7 +427,9 @@
           return;
         }
       } catch {
-        toast.firstChild.textContent = '未能撤销，请检查浏览器存储设置后重试。';
+        toast.firstChild.textContent = duplicateIds
+          ? '记录编号重复，本次未撤销。请核对记录后重试。'
+          : '未能撤销，请检查浏览器存储设置后重试。';
         return;
       }
       toast.hidden = true;

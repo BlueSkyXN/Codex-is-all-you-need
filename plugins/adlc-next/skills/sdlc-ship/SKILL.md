@@ -3,8 +3,8 @@ name: sdlc-ship
 description: "Explicit-only ADLC delivery. Use only when the user invokes $adlc-next:sdlc-ship or /adlc-next:sdlc-ship to take an already verified change to a requested delivery point: commit, PR, merge, release or deployment, or verification in the real environment. Not for work that was not delegated through this command."
 disable-model-invocation: true
 metadata:
-  version: "0.1"
-  updated: "2026-11-13"
+  version: "0.2"
+  updated: "2026-12-27"
 ---
 
 # Ship
@@ -32,10 +32,9 @@ rule is in [the shared conventions](../sdlc-solve/references/conventions.md).
 
 1. Read [the shared conventions](../sdlc-solve/references/conventions.md) and
    [the shipping method](references/ship.md).
-2. Confirm the change is verified locally; re-run the checks when the code
-   changed since the last run.
-3. Run each stage up to the requested delivery point, only as far as the
-   authorization reaches.
+2. Confirm local verification and which stages have already succeeded.
+3. Complete the remaining stages up to the requested delivery point, only
+   as far as the authorization reaches.
 4. Report each stage reached with its evidence.
 
 ## Output and completion

@@ -122,6 +122,16 @@ class AdlcNextSkillSurfaceTest(unittest.TestCase):
             surface.check_skill_references(skill_dir, errors)
         self.assertEqual(errors, [])
 
+    def test_implementation_and_review_share_verification_guidance(self) -> None:
+        """Solve reads the methods directly, so links on the entry points alone would miss it."""
+        verification = SKILLS / "sdlc-implement" / "references" / "verification.md"
+        for name in ("implement", "review"):
+            with self.subTest(method=name):
+                method = SKILLS / f"sdlc-{name}" / "references" / f"{name}.md"
+                links = surface.MARKDOWN_LINK_RE.findall(method.read_text(encoding="utf-8"))
+                targets = {(method.parent / href.split("#", 1)[0]).resolve() for href in links}
+                self.assertIn(verification, targets)
+
     def test_no_skill_loads_another_skills_entry(self) -> None:
         for skill_dir in skill_dirs():
             for md_file in skill_dir.rglob("*.md"):
@@ -133,6 +143,60 @@ class AdlcNextSkillSurfaceTest(unittest.TestCase):
         for path in PLUGIN.rglob("*"):
             if path.is_file() and path.name not in JUNK_FILES:
                 self.assertNotIn("scripts", path.relative_to(PLUGIN).parts, path)
+
+
+class AdlcNextContinuityTest(unittest.TestCase):
+    """Check the published instructions. Host behavior needs separate trials."""
+
+    def section(self, path: Path, heading: str) -> str:
+        text = path.read_text(encoding="utf-8")
+        _, marker, body = text.partition(f"\n{heading}\n")
+        self.assertTrue(marker, f"{path.name} is missing {heading}")
+        return " ".join(re.split(r"^#{1,3} ", body, maxsplit=1, flags=re.M)[0].split())
+
+    def test_resume_before_starting_a_new_task(self) -> None:
+        """A new local-only request supersedes a recorded plan to push."""
+        solve = SKILLS / "sdlc-solve" / "SKILL.md"
+        setup = self.section(solve, "## Before you start")
+        self.assertRegex(setup, r"\]\(#resume\).*\]\(assets/task-template\.md\)")
+        resume = self.section(solve, "## Resume")
+        self.assertRegex(resume, r"latest request.*delivery point.*authorization")
+        self.assertIn("grants no permission", resume)
+        self.assertIn("conventions.md#change-procedure", resume)
+
+    def test_delivered_work_and_pending_decisions_have_distinct_exits(self) -> None:
+        """A landed change needs no replay. An open choice still needs an answer."""
+        resume = self.section(SKILLS / "sdlc-solve" / "SKILL.md", "## Resume")
+        self.assertIn("](#output-and-completion)", resume)
+        self.assertRegex(resume, r"already (?:met|reached|delivered).*report")
+        self.assertRegex(resume, r"(?:open|pending|unresolved) decision.*pause")
+
+    def test_evidence_depends_on_what_was_checked(self) -> None:
+        """A changed runtime setting affects only checks that depend on it."""
+        change = self.section(CONVENTIONS, "### Change procedure")
+        self.assertRegex(change, r"code.*config.*environment")
+        self.assertRegex(change, r"affected checks|checks .*affected")
+        self.assertIn("unaffected results", change)
+        method = SKILLS / "sdlc-ship" / "references" / "ship.md"
+        ship = self.section(method, "## Before any stage")
+        self.assertIn("conventions.md#change-procedure", ship)
+
+    def test_checks_that_need_delivery_still_count_for_completion(self) -> None:
+        """PR-only checks may run after opening the PR, before declaring success."""
+        solve = SKILLS / "sdlc-solve" / "SKILL.md"
+        workflow = self.section(solve, "## Workflow")
+        self.assertNotIn("until every requirement is met", workflow)
+        self.assertRegex(workflow, r"later .*step.*(?:check|verify)")
+        completion = self.section(solve, "## Output and completion")
+        self.assertRegex(completion, r"done.*only when.*required checks")
+
+    def test_read_back_uncertain_writes_and_match_ci_to_the_revision(self) -> None:
+        """A lost PR response, an older green run and a skipped job need separate checks."""
+        method = SKILLS / "sdlc-ship" / "references" / "ship.md"
+        before = self.section(method, "## Before any stage")
+        self.assertRegex(before, r"read back.*(?:retry|repeat)")
+        ci = self.section(method, "## CI")
+        self.assertRegex(ci, r"(?:revision|commit).*skipped")
 
 
 class AdlcNextPackageTest(unittest.TestCase):

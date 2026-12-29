@@ -675,6 +675,68 @@ for (const [file, pattern, path] of [
   });
 }
 
+test('shift handover: both layouts answer the same two questions', async t => {
+  const page = await fixture(t, 'views', read(join(skills, 'uxuidesign-explore/assets/task-views.html')));
+  const rows = page.getByRole('listitem');
+  const checkReport = async () => {
+    const button = page.getByRole('button', { name: '详情 · 注塑机 A-07' });
+    await button.click();
+    assert.match(await page.getByRole('dialog').innerText(), /注塑机 A-07.*防护罩螺栓缺失[\s\S]*08:49 由周宁上报/);
+    await page.keyboard.press('Escape');
+    assert.equal(await button.evaluate(el => el === document.activeElement), true);
+  };
+  for (const width of [1024, 320]) {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto(origin + '/views');
+    const queue = await rows.allInnerTexts();
+    assert.equal(queue.length, 12);
+    assert.match(queue.find(text => text.includes('严重')), /注塑机 A-07/);
+    assert.equal(queue.filter(text => text.includes('冲压车间') && text.includes('严重')).length, 3);
+    await checkReport();
+
+    await page.getByRole('radio', { name: '按时间' }).press('ArrowRight');
+    assert.equal(new URL(page.url()).searchParams.get('view'), 'shop');
+    await page.reload();
+    assert.equal(await page.getByRole('radio', { name: '按车间' }).isChecked(), true);
+    assert.equal(await rows.count(), 0);
+    const summaries = page.locator('.group summary');
+    assert.match(await summaries.first().innerText(), /冲压车间[\s\S]*严重 3 条/);
+    for (const header of await summaries.all()) {
+      await header.click();
+      const group = header.locator('..');
+      const count = await group.getByRole('listitem').count();
+      const severe = await group.locator('li .urgent').count();
+      assert.equal(await header.locator('.counts').textContent(), `共 ${count} 条严重 ${severe} 条`);
+    }
+    assert.deepEqual((await rows.allInnerTexts()).sort(), queue.sort());
+    await checkReport();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  }
+});
+
+test('receipt spacing changes visual grouping without moving the next record or rebinding the button', async t => {
+  const page = await fixture(t, 'claims', read(join(__dirname, 'design_next_grouping.html')));
+  const boxes = () => page.locator('article > div').evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON()));
+  let desktop, height;
+  for (const [version, gap] of [['m', 20], ['n', 4], ['p', 12]]) {
+    await page.goto(origin + '/claims?v=' + version);
+    await page.setViewportSize({ width: 561, height: 720 });
+    desktop ??= await boxes();
+    assert.deepEqual(await boxes(), desktop);
+    await page.setViewportSize({ width: 320, height: 720 });
+    const [course, amount, next] = await boxes();
+    assert.equal(amount.top - course.bottom, gap);
+    assert.equal(next.top - amount.bottom, 24 - gap);
+    height ??= (await page.locator('main').boundingBox()).height;
+    assert.equal((await page.locator('main').boundingBox()).height, height);
+    for (const [id, expected] of [['F-324', '灯光基础 · ¥280.00'], ['F-329', '现场录音 · ¥760.00']]) {
+      await page.getByRole('button', { name: '查看凭证 · ' + id }).click();
+      assert.equal(await page.locator('#receipt').innerText(), id + ' · ' + expected);
+      await page.getByRole('button', { name: '关闭' }).click();
+    }
+  }
+});
+
 test('style picker keyboard focus contrasts with both the selection and the toolbar', async t => {
   const page = await fixture(t, 'styles.html', read(join(skills, 'uxuidesign-explore/assets/styles.html')));
   await page.goto(origin + '/styles.html');

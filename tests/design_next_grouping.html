@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>课程报销</title>
+<style>
+  body { max-width: 680px; margin: 24px auto; padding-inline: 16px; font: 16px/1.5 system-ui, sans-serif; color: #182c40; }
+  h1 { font-size: 22px; margin: 0 0 20px; }
+  h2 { font-size: 16px; margin: 0; }
+  small { font-size: 14px; color: #485e73; }
+  article, .amount { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  article { padding-bottom: 16px; }
+  button { min-height: 44px; background: white; font: inherit; color: #004878; border: 1px solid #71879a; border-radius: 6px; padding-inline: 12px; cursor: pointer; }
+  dialog { max-width: 78vw; border: 1px solid #71879a; border-radius: 8px; }
+  @media (max-width: 560px) {
+    article { display: grid; grid-template-columns: 1fr; gap: var(--inside); padding-bottom: calc(24px - var(--inside)); }
+  }
+</style>
+<h1>待复核报销</h1>
+<main></main>
+<dialog aria-labelledby="receipt"><form method="dialog"><p id="receipt"></p><button>关闭</button></form></dialog>
+<script>
+  const view = new URL(location.href).searchParams.get('v');
+  document.body.style.setProperty('--inside', view === 'm' ? '20px' : view === 'p' ? '12px' : '4px');
+  const dialog = document.querySelector('dialog');
+  for (const [id, course, amount] of [
+    ['F-324', '灯光基础', 280],
+    ['F-329', '现场录音', 760],
+    ['F-335', '影像调色与后期制作实务（周六进阶班）', 450],
+    ['F-338', '画面构图', 620],
+  ]) {
+    const entry = document.createElement('article');
+    entry.innerHTML = `<div><h2>${course}</h2><small>${id}</small></div>
+      <div class="amount"><strong>¥${amount}.00</strong><button aria-label="查看凭证 · ${id}">查看凭证</button></div>`;
+    entry.querySelector('button').onclick = () => {
+      document.querySelector('#receipt').textContent = `${id} · ${course} · ¥${amount}.00`;
+      dialog.showModal();
+    };
+    document.querySelector('main').append(entry);
+  }
+</script>
+</html>

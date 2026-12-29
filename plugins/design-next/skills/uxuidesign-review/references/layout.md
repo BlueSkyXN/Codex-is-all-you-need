@@ -44,6 +44,10 @@
 - 标题离它下面的内容近，离上一段内容远；上方留白大于下方。
 - 控件要看得出是控件。和说明文字长得一样的“立即升级”没有人会点；反过来，不能点的徽章做成按钮的样子，会招来无效点击。
 
+选一对容易看错的相邻记录。比如手机上第二笔申请的金额紧挨着第三笔的标题，先看画面判断金额和按钮各归哪一笔，再对照原始记录。在隔离的测试页分别打开两笔明细，用编号核对金额和按钮实际指向的对象。换行、折叠或重排后，再看同一对记录。
+
+如果按钮打开了正确的记录，画面却容易让人认错，就指出哪段间距或哪条分隔线使人误读。报操作指向错误要有实际证据。只有截图时说明还缺什么；紧凑但归属清楚的布局可以保留。
+
 ## 3. 位置
 
 人靠位置找常用的东西。位置固定后，标签就可以省掉。
@@ -137,4 +141,4 @@
 手机上的细节见 [移动网页](../../uxuidesign-states/references/mobile-web.md)。
 
 ---
-来源：Jakub Krehel `better-layout`、`viewport-audit`；Impeccable `layout`、`distill`、`adapt`；interface-design；Emil Kowalski `break-ui`；Vibe Design Tips 029、033（思路）。许可证见 [THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md)。
+来源：Jakub Krehel `better-layout`、`viewport-audit`；Impeccable `layout`、`distill`、`adapt`；interface-design；Emil Kowalski `break-ui`；Vibe Design Tips 029、033（思路）；[tutu 的设计对照](https://x.com/tutuMochi/status/2137183809544319305)（间距与信息归属）。许可证见 [THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md)。

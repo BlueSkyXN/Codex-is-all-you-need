@@ -86,10 +86,18 @@
   .corner { max-width: 128px; padding: 8px; background: #cfd8e6; } .corner div { height: 56px; border-radius: 12px; background: #fff; }
   .b-corner { border-radius: 12px; } .g-corner { border-radius: 20px; }
 
-  /* 文字分级 */
-  .levels h3, .levels h4, .levels p { margin: 0; } .levels h4 { margin-top: 16px; } .levels p { margin-top: 4px; }
-  .b-level h3 { font-size: 16px; font-weight: 400; } .b-level h4 { font-size: 15px; font-weight: 400; }
-  .g-level h3 { font-size: 16px; font-weight: 600; } .g-level h4 { font-size: 14px; font-weight: 600; }
+  /* 小标题和正文同字号、同字重。只重新分配每组的 24px 留白。 */
+  .levels { --above: 20px; font-size: 15px; line-height: 1.6; }
+  .bad .levels { --above: 4px; }
+  .levels h3 { margin: 0; font-size: 16px; font-weight: 600; }
+  .levels h4 { margin: var(--above) 0 0; font: inherit; }
+  .levels p { margin: calc(24px - var(--above)) 0 0; }
+
+  .warning { margin: 0; text-wrap: balance; }
+  .good .warning em { font-style: normal; font-weight: 600; }
+  .export-note { margin: 0; max-width: 18em; font-size: 15px; line-height: 1.6; }
+  .export-note code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1em; overflow-wrap: anywhere; }
+  .bad .export-note code { display: inline-block; vertical-align: bottom; max-width: 9ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* 短标题换行。宽度刚好放不下最后一个字，各种系统字体下都会断在同一处 */
   .short { width: 11.3em; margin: 0; font-size: 20px; line-height: 1.4; font-weight: 600; } .keep { white-space: nowrap; }
@@ -213,10 +221,22 @@
 <figure class="good"><figcaption>正例</figcaption><div class="stage" inert><div class="corner g-corner"><div></div></div></div></figure>
 </div></section>
 
-<section class="pair"><h2>标题和正文</h2><p>16、15、14 都是常规体，看不出谁管谁。少用一种字号，标题加粗。中文没有斜体，写了也只是把字推歪。</p>
+<section class="pair" id="grouping"><h2>小标题属于哪一段</h2><p>小标题和正文都用 15px 常规体。只交换小标题上下的间距，哪边更容易看出什么时候检查气压？</p>
 <div class="both">
-<figure class="bad"><figcaption>反例</figcaption><div class="stage" inert><div class="levels b-level"><h3>设备点检</h3><h4>开机前</h4><p>检查气压和冷却液，<em>低于下限不要开机</em>。</p><h4>运行中</h4><p>每两小时记录一次主轴温度。</p></div></div></figure>
-<figure class="good"><figcaption>正例</figcaption><div class="stage" inert><div class="levels g-level"><h3>设备点检</h3><h4>开机前</h4><p>检查气压和冷却液，<strong>低于下限不要开机</strong>。</p><h4>运行中</h4><p>每两小时记录一次主轴温度。</p></div></div></figure>
+<figure class="bad"><figcaption>反例</figcaption><div class="stage"><div class="levels"><h3>设备点检</h3><h4>开机前</h4><p>检查气压和冷却液。</p><h4>运行中</h4><p>每两小时记录一次主轴温度。</p></div></div></figure>
+<figure class="good"><figcaption>正例</figcaption><div class="stage"><div class="levels"><h3>设备点检</h3><h4>开机前</h4><p>检查气压和冷却液。</p><h4>运行中</h4><p>每两小时记录一次主轴温度。</p></div></div></figure>
+</div></section>
+
+<section class="pair" id="emphasis"><h2>中文强调</h2><p>字体没有斜体时，浏览器可能把字形推斜。保留强调语义，改用字重提示风险。</p>
+<div class="both">
+<figure class="bad"><figcaption>反例</figcaption><div class="stage"><p class="warning">检查气压和冷却液，<em>低于下限不要开机</em>。</p></div></figure>
+<figure class="good"><figcaption>正例</figcaption><div class="stage"><p class="warning">检查气压和冷却液，<em>低于下限不要开机</em>。</p></div></figure>
+</div></section>
+
+<section class="pair" id="inline-code"><h2>行内代码换行</h2><p>要调用哪个函数？给代码限宽加省略号，会藏起函数名的后半段。让它随正文换行，读者能看到完整的名字和括号。</p>
+<div class="both">
+<figure class="bad"><figcaption>反例</figcaption><div class="stage"><p class="export-note">报告超过 <span class="keep">128 MB</span> 时，请调用 <code>export_report()</code> 分批导出。</p></div></figure>
+<figure class="good"><figcaption>正例</figcaption><div class="stage"><p class="export-note">报告超过 <span class="keep">128 MB</span> 时，请调用 <code>export_report()</code> 分批导出。</p></div></figure>
 </div></section>
 
 <section class="pair"><h2>短标题换行</h2><p>没有溢出，单位却单独掉到第二行。把数字和单位包在一起，要换行就一起换。</p>

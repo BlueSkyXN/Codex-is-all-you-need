@@ -53,6 +53,36 @@ async function inventory(page, checks = []) {
     if (kind === '链接' && names.size >= 5) lines.push(`${kind} | ${names.size} 个不同名称${tail}`);
     else for (const [name, count] of names) lines.push(`${kind} | ${name}${tail}${count > 1 ? ` | ×${count}` : ''}`);
   }
+  // display:contents 自己没有布局框。按文字的实际行框和所在盒子判断，不能只查容器。
+  const checkContents = (el, text) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    let visible = '';
+    let hidden = false;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.data.trim()) continue;
+      const owner = node.parentElement;
+      let box = owner;
+      while (box && getComputedStyle(box).display === 'contents') {
+        box = box.parentElement || box.getRootNode().host;
+      }
+      if (!box?.checkVisibility) return '需人工核对';
+      // visibility 可在子树中恢复，透明度则要检查生成布局框的祖先。
+      if (getComputedStyle(owner).visibility !== 'visible' || !box.checkVisibility({ checkOpacity: true }) ||
+          getComputedStyle(box).contentVisibility === 'hidden') {
+        hidden = true;
+        continue;
+      }
+      range.selectNodeContents(node);
+      if (![...range.getClientRects()].some(r => r.width > 0 && r.height > 0)) return '需人工核对';
+      visible += node.data;
+    }
+    if (!visible) return hidden ? '不可见' : '需人工核对';
+    // innerText 可能包含透明子元素的字。只在核实行框覆盖时忽略排版空白，定稿仍逐字比。
+    if (visible.replace(/\s/g, '') !== el.innerText.replace(/\s/g, '')) return '需人工核对';
+    return el.innerText === text ? '文字相符' : '文字有变';
+  };
+
   // 单独核对完整的 innerText，避免清单截短长文本、合并同名项或把隐藏内容也算进去。
   const seen = new Set();
   for (const { id, selector, text } of checks) {
@@ -67,6 +97,7 @@ async function inventory(page, checks = []) {
     if (!el) status = '未找到';
     else if (matches.length > 1) status = '匹配多处';
     else if (!el.checkVisibility || typeof el.innerText !== 'string') status = '需人工核对';
+    else if (getComputedStyle(el).display === 'contents') status = checkContents(el, text);
     else if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) status = '不可见';
     else status = el.innerText === text ? '文字相符' : '文字有变';
     lines.push(`核对 | ${id} | ${status}`);

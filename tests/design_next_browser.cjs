@@ -47,6 +47,35 @@ test('passive measurement, focus order, hidden fields and interrupted cleanup', 
   await load(join(__dirname, 'design_next_measure.js'))(page, measure);
 });
 
+test('compound units report the actual wrap once per short text block', async t => {
+  const page = await fixture(t, 'empty', '');
+  await page.setViewportSize({ width: 390, height: 800 });
+  // Let the local font determine the width of each unbreakable part.
+  await page.setContent(`<!doctype html><html lang="zh-CN"><style>
+    p { margin: 0; font: 20px/1.5 sans-serif; width: min-content }
+    span, .kept { white-space: nowrap }
+    .amount, .decimal, .simple { text-align: right }
+    .wide { width: 10em }
+    .digits { word-break: break-all }
+  </style>
+  <p class="amount"><span>99万</span>元</p>
+  <p class="unit">99<span>万元</span></p>
+  <p class="decimal"><span>3.2亿</span>元</p>
+  <p class="simple">5台</p>
+  <p class="scale">99万</p>
+  <p class="multiple">99万元和5台</p>
+  <p class="kept">99万元</p><p class="wide">99万元</p>
+  <p class="manual">99万<br>元</p><p class="digits">12345</p>
+  <p class="long">${'普通正文'.repeat(11)}99万元</p></html>`);
+  const { splitUnits } = (await measure(page)).readability;
+  assert.deepEqual(splitUnits.items.map(item => [item.example.split(' ')[0], item.split]), [
+    ['p.amount', '99万 / 元'], ['p.unit', '99 / 万元'], ['p.decimal', '3.2亿 / 元'],
+    ['p.simple', '5 / 台'], ['p.scale', '99 / 万'], ['p.multiple', '99 / 万元'],
+  ]);
+  assert.equal(splitUnits.total, 6);
+  assert.deepEqual((await page.evaluate(measure, { breaksOnly: true })).splitUnits, splitUnits);
+});
+
 const measuring = 'uxuidesign-review/references/measuring.md';
 for (const interruption of ['bars', 'sheet']) {
   test('glance screenshot restores styles and closes its page on failure at ' + interruption, async t => {
@@ -152,6 +181,64 @@ const updateRecord = (page, id, fields, snapshot) => page.evaluate(([id, fields,
   Object.assign(records.find(row => row.id === id), fields);
   sessionStorage.setItem('rows', JSON.stringify(records));
 }, [id, fields, snapshot]);
+
+const storedRows = page => page.evaluate(() => sessionStorage.getItem('rows'));
+const duplicateId = (page, index) => page.evaluate(index => {
+  const records = JSON.parse(sessionStorage.getItem('rows')) ?? sample();
+  // Leave the original last so a Map lookup alone would see an unchanged target.
+  const conflict = { ...records[index + 1], id: records[index].id };
+  const raw = JSON.stringify([conflict, ...records], null, 2);
+  sessionStorage.setItem('rows', raw);
+  return raw;
+}, index);
+
+test('duplicate IDs block the initial read and retry without replacing storage', async t => {
+  const page = await listPage(t);
+  assert.equal(await storedRows(page), null);
+  const raw = await duplicateId(page, 0);
+  await page.reload();
+  assert.equal(await page.locator('[data-id]').count(), 0);
+  assert.match(await page.innerText('#list'), /编号重复/);
+  const retry = page.getByRole('button', { name: '重试' });
+  await retry.click();
+  assert.ok(await storedRows(page) === raw, 'retry changed storage');
+  assert.equal(await page.locator('#todo').textContent(), '');
+  await page.evaluate(() => sessionStorage.setItem('rows', '[]'));
+  await retry.click();
+  assert.match(await page.innerText('#list'), /都派完了/);
+  assert.equal(await storedRows(page), '[]');
+});
+
+test('duplicate IDs outside a pending batch block the entire save and preserve the draft', async t => {
+  const page = await listPage(t);
+  await page.check('input[value="1000"]');
+  await page.check('input[value="1008"]');
+  await page.click('#assign');
+  await page.selectOption('#who', { label: '张敏' });
+  await page.fill('#note', '保留草稿');
+  const raw = await duplicateId(page, 50);
+  await page.click('#ok');
+  await page.locator('#ok:not([aria-disabled])').waitFor({ state: 'attached' });
+  assert.ok(await storedRows(page) === raw, 'save changed storage');
+  assert.equal(await page.locator('#toast').isVisible(), false);
+  assert.match(await page.innerText('#failed'), /编号重复/);
+  assert.equal(await page.inputValue('#note'), '保留草稿');
+  assert.equal(await page.inputValue('#who'), '张敏');
+});
+
+test('duplicate IDs introduced before undo leave both records and the retry action intact', async t => {
+  const page = await listPage(t);
+  await assign(page, 1000, '已核对');
+  const saved = await storedRows(page);
+  assert.equal(JSON.parse(saved).length, 59);
+  const raw = await duplicateId(page, 0);
+  await page.click('#toast button');
+  assert.ok(await storedRows(page) === raw, 'undo changed storage');
+  assert.match(await page.innerText('#toast'), /编号重复/);
+  await page.evaluate(value => sessionStorage.setItem('rows', value), saved);
+  await page.click('#toast button');
+  assert.deepEqual(await assignedIds(page), []);
+});
 
 test('the only undo action stays available while another tab saves and undoes', async t => {
   const first = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));
@@ -372,6 +459,45 @@ test('inventory: confirmed copy survives reflow, but hidden or ambiguous targets
   await assert.rejects(inventory(page, [...checks, ...checks]), /唯一/);
 });
 
+test('inventory: display:contents checks rendered child and direct text without a wrapper box', async t => {
+  const page = await fixture(t, 'empty', '');
+  await page.setContent(`<!doctype html><style>.flat { display: contents }</style>
+    <div id="msg" class="flat"><b>请重新提交</b></div>
+    <div id="direct" class="flat">请重新提交</div>
+    <div id="nested" class="flat"><span class="flat">请重新</span><i hidden>旧提示</i>提交</div>
+    <div style="visibility:hidden"><span id="shown" class="flat" style="visibility:visible">请重新提交</span></div>
+    <div id="normal">请重新提交</div>`);
+  const checks = ['msg', 'direct', 'nested', 'shown', 'normal']
+    .map(id => ({ id, selector: '#' + id, text: '请重新提交' }));
+  assert.equal(await page.locator('#msg').evaluate(el => el.getClientRects().length), 0);
+  assert.ok(await page.locator('#msg b').isVisible());
+  const controls = await inventory(page);
+  const lines = (await inventory(page, checks)).split('\n');
+  for (const { id } of checks) assert.ok(lines.includes('核对 | ' + id + ' | 文字相符'), id);
+  await page.locator('#msg b').evaluate(el => { el.textContent = '请检查提交结果'; });
+  assert.match(await page.evaluate(inventory, checks), /核对 \| msg \| 文字有变/);
+  assert.equal(await inventory(page), controls);
+});
+
+test('inventory: display:contents distinguishes hidden text from inconclusive evidence', async t => {
+  const page = await fixture(t, 'empty', '');
+  await page.setContent(`<!doctype html><style>.flat { display: contents }</style>
+    <div id="none" hidden>重试</div>
+    <div hidden><span id="parent" class="flat">重试</span></div>
+    <div id="child" class="flat"><b hidden>重试</b></div>
+    <div id="invisible" class="flat"><b style="visibility:hidden">重试</b></div>
+    <div style="opacity:0"><span id="transparent" class="flat">重试</span></div>
+    <div id="mixed" class="flat">重<b style="opacity:0">试</b></div>
+    <div id="empty" class="flat"></div>
+    <div id="tiny" class="flat"><b style="font-size:0">重试</b></div>`);
+  const hidden = ['none', 'parent', 'child', 'invisible', 'transparent'];
+  const uncertain = ['mixed', 'empty', 'tiny'];
+  const checks = [...hidden, ...uncertain].map(id => ({ id, selector: '#' + id, text: '重试' }));
+  const lines = (await inventory(page, checks)).split('\n');
+  for (const id of hidden) assert.ok(lines.includes('核对 | ' + id + ' | 不可见'), id);
+  for (const id of uncertain) assert.ok(lines.includes('核对 | ' + id + ' | 需人工核对'), id);
+});
+
 test('inventory: the phone sort menu replaces the desktop heading only at narrow widths', async t => {
   const page = await listPage(t);
   const header = [{ id: 'sort', selector: 'th [data-sort=at]', text: '发现时间' }];
@@ -398,6 +524,56 @@ test('inventory: changes to the comparison period and unit survive a control-onl
   await page.locator(checks[0].selector).evaluate(el => { el.textContent = '6.2%，上升1.2%'; });
   assert.equal(await inventory(page), controls);
   assert.match(await page.evaluate(inventory, checks), /核对 \| rate \| 文字有变/);
+});
+
+test('heading proximity changes without changing the text, type or total height', async t => {
+  const page = await fixture(t, 'examples.html', read(join(skills, 'uxuidesign-review/assets/examples.html')));
+  await page.goto(origin + '/examples.html');
+  for (const width of [320, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    const [bad, good] = await page.locator('#grouping .levels').evaluateAll(groups => groups.map(group => {
+      const heading = group.querySelector('h4:last-of-type');
+      const rect = heading.getBoundingClientRect();
+      return {
+        text: group.innerText,
+        height: group.offsetHeight,
+        fonts: [...group.children].map(el => getComputedStyle(el).font),
+        above: rect.top - heading.previousElementSibling.getBoundingClientRect().bottom,
+        below: heading.nextElementSibling.getBoundingClientRect().top - rect.bottom,
+      };
+    }));
+    assert.equal(good.text, bad.text);
+    assert.equal(good.height, bad.height);
+    assert.deepEqual(good.fonts, bad.fonts);
+    assert.equal(good.fonts[1], good.fonts[2]);
+    assert.ok(bad.above < bad.below && good.above > good.below);
+  }
+});
+
+test('the type examples distinguish clipped code from natural wrapping and retain the italic probe', async t => {
+  const page = await fixture(t, 'examples.html', read(join(skills, 'uxuidesign-review/assets/examples.html')));
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const side of ['bad', 'good']) {
+    await page.goto(origin + '/examples.html?side=' + side);
+    const code = page.locator('#inline-code code:visible');
+    assert.equal(await code.evaluate(el => {
+      const selection = window.getSelection();
+      selection.selectAllChildren(el);
+      return selection.toString();
+    }), 'export_report()');
+    const report = await measure(page);
+    const bad = side === 'bad';
+    assert.equal(!!report.clippedText?.items.some(item => item.text === 'export_report()'), bad);
+    assert.equal(!!report.fonts?.synthesized?.items.some(item => item.example.includes('低于下限不要开机')), bad);
+    assert.equal(!!report.readability?.crowdedHeadings?.items.some(item => item.example.includes('开机前')), bad);
+    assert.equal(await code.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const box = el.getBoundingClientRect();
+      return [...range.getClientRects()].some(rect => rect.right > box.right + 1);
+    }), bad);
+    assert.equal(await page.locator('#inline-code .keep:visible').evaluate(el => el.getClientRects().length), 1);
+  }
 });
 
 test('retry, read back the submitted fields and leave other records alone', async t => {

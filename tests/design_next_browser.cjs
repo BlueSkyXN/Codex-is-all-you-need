@@ -459,6 +459,45 @@ test('inventory: confirmed copy survives reflow, but hidden or ambiguous targets
   await assert.rejects(inventory(page, [...checks, ...checks]), /唯一/);
 });
 
+test('inventory: display:contents checks rendered child and direct text without a wrapper box', async t => {
+  const page = await fixture(t, 'empty', '');
+  await page.setContent(`<!doctype html><style>.flat { display: contents }</style>
+    <div id="msg" class="flat"><b>请重新提交</b></div>
+    <div id="direct" class="flat">请重新提交</div>
+    <div id="nested" class="flat"><span class="flat">请重新</span><i hidden>旧提示</i>提交</div>
+    <div style="visibility:hidden"><span id="shown" class="flat" style="visibility:visible">请重新提交</span></div>
+    <div id="normal">请重新提交</div>`);
+  const checks = ['msg', 'direct', 'nested', 'shown', 'normal']
+    .map(id => ({ id, selector: '#' + id, text: '请重新提交' }));
+  assert.equal(await page.locator('#msg').evaluate(el => el.getClientRects().length), 0);
+  assert.ok(await page.locator('#msg b').isVisible());
+  const controls = await inventory(page);
+  const lines = (await inventory(page, checks)).split('\n');
+  for (const { id } of checks) assert.ok(lines.includes('核对 | ' + id + ' | 文字相符'), id);
+  await page.locator('#msg b').evaluate(el => { el.textContent = '请检查提交结果'; });
+  assert.match(await page.evaluate(inventory, checks), /核对 \| msg \| 文字有变/);
+  assert.equal(await inventory(page), controls);
+});
+
+test('inventory: display:contents distinguishes hidden text from inconclusive evidence', async t => {
+  const page = await fixture(t, 'empty', '');
+  await page.setContent(`<!doctype html><style>.flat { display: contents }</style>
+    <div id="none" hidden>重试</div>
+    <div hidden><span id="parent" class="flat">重试</span></div>
+    <div id="child" class="flat"><b hidden>重试</b></div>
+    <div id="invisible" class="flat"><b style="visibility:hidden">重试</b></div>
+    <div style="opacity:0"><span id="transparent" class="flat">重试</span></div>
+    <div id="mixed" class="flat">重<b style="opacity:0">试</b></div>
+    <div id="empty" class="flat"></div>
+    <div id="tiny" class="flat"><b style="font-size:0">重试</b></div>`);
+  const hidden = ['none', 'parent', 'child', 'invisible', 'transparent'];
+  const uncertain = ['mixed', 'empty', 'tiny'];
+  const checks = [...hidden, ...uncertain].map(id => ({ id, selector: '#' + id, text: '重试' }));
+  const lines = (await inventory(page, checks)).split('\n');
+  for (const id of hidden) assert.ok(lines.includes('核对 | ' + id + ' | 不可见'), id);
+  for (const id of uncertain) assert.ok(lines.includes('核对 | ' + id + ' | 需人工核对'), id);
+});
+
 test('inventory: the phone sort menu replaces the desktop heading only at narrow widths', async t => {
   const page = await listPage(t);
   const header = [{ id: 'sort', selector: 'th [data-sort=at]', text: '发现时间' }];

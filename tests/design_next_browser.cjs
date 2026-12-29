@@ -526,6 +526,56 @@ test('inventory: changes to the comparison period and unit survive a control-onl
   assert.match(await page.evaluate(inventory, checks), /核对 \| rate \| 文字有变/);
 });
 
+test('heading proximity changes without changing the text, type or total height', async t => {
+  const page = await fixture(t, 'examples.html', read(join(skills, 'uxuidesign-review/assets/examples.html')));
+  await page.goto(origin + '/examples.html');
+  for (const width of [320, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    const [bad, good] = await page.locator('#grouping .levels').evaluateAll(groups => groups.map(group => {
+      const heading = group.querySelector('h4:last-of-type');
+      const rect = heading.getBoundingClientRect();
+      return {
+        text: group.innerText,
+        height: group.offsetHeight,
+        fonts: [...group.children].map(el => getComputedStyle(el).font),
+        above: rect.top - heading.previousElementSibling.getBoundingClientRect().bottom,
+        below: heading.nextElementSibling.getBoundingClientRect().top - rect.bottom,
+      };
+    }));
+    assert.equal(good.text, bad.text);
+    assert.equal(good.height, bad.height);
+    assert.deepEqual(good.fonts, bad.fonts);
+    assert.equal(good.fonts[1], good.fonts[2]);
+    assert.ok(bad.above < bad.below && good.above > good.below);
+  }
+});
+
+test('the type examples distinguish clipped code from natural wrapping and retain the italic probe', async t => {
+  const page = await fixture(t, 'examples.html', read(join(skills, 'uxuidesign-review/assets/examples.html')));
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const side of ['bad', 'good']) {
+    await page.goto(origin + '/examples.html?side=' + side);
+    const code = page.locator('#inline-code code:visible');
+    assert.equal(await code.evaluate(el => {
+      const selection = window.getSelection();
+      selection.selectAllChildren(el);
+      return selection.toString();
+    }), 'export_report()');
+    const report = await measure(page);
+    const bad = side === 'bad';
+    assert.equal(!!report.clippedText?.items.some(item => item.text === 'export_report()'), bad);
+    assert.equal(!!report.fonts?.synthesized?.items.some(item => item.example.includes('低于下限不要开机')), bad);
+    assert.equal(!!report.readability?.crowdedHeadings?.items.some(item => item.example.includes('开机前')), bad);
+    assert.equal(await code.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const box = el.getBoundingClientRect();
+      return [...range.getClientRects()].some(rect => rect.right > box.right + 1);
+    }), bad);
+    assert.equal(await page.locator('#inline-code .keep:visible').evaluate(el => el.getClientRects().length), 1);
+  }
+});
+
 test('retry, read back the submitted fields and leave other records alone', async t => {
   const page = await fixture(t, 'list-page.html', read(join(skills, 'uxuidesign-build/assets/list-page.html')));
   const url = origin + '/list-page.html';

@@ -708,6 +708,57 @@ test('style picker keyboard focus contrasts with both the selection and the tool
   }
 });
 
+test('polish lab keeps daily values and gaps across chart styles, filters and stages', async t => {
+  const page = await fixture(t, 'polish-lab.html', read(join(skills, 'uxuidesign-polish/assets/polish-lab.html')));
+  await page.goto(origin + '/polish-lab.html');
+  await load(join(__dirname, 'design_next_polish.js'))(page);
+});
+
+test('polish lab keeps isolated points and adjacent readings clear of the missing-day badge', async t => {
+  // 触屏没有悬停，未选中的缺测标记会一直留在图上。
+  const page = await browser.newPage({ hasTouch: true, offline: true, viewport: { width: 320, height: 844 } });
+  t.after(() => page.close());
+  page.setDefaultTimeout(5000);
+  await page.setContent(read(join(skills, 'uxuidesign-polish/assets/polish-lab.html')));
+  const current = page.locator('#current');
+  const day = n => current.locator('.day input').nth(n - 1);
+  const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width &&
+    a.y < b.y + b.height && b.y < a.y + a.height;
+  const checkReading = async expected => {
+    for (const sheet of await page.locator('.sheet').all()) {
+      assert.equal(await sheet.locator('.rate').innerText(), expected);
+      const gap = sheet.locator('.gap .tip');
+      assert.equal(await gap.innerText(), '缺测');
+      const badge = await gap.boundingBox();
+      assert.ok(badge, '缺测标记必须可见');
+      const targets = [sheet.locator('.day:last-child .dot')];
+      if (expected !== '缺测') targets.push(sheet.locator('.day:has(:checked) .tip'));
+      for (const target of targets) {
+        const box = await target.boundingBox();
+        assert.ok(box, '孤立点和选中值必须可见');
+        assert.ok(!overlaps(badge, box), `缺测标记遮住了 ${target}，当前读数 ${expected}`);
+      }
+    }
+  };
+  await current.locator('[data-zone="1"]').tap();
+  await checkReading('1.8%');
+  await page.locator('#compare').tap();
+  await day(9).tap();
+  await checkReading('3.8%');
+  await day(11).tap();
+  await checkReading('缺测');
+  await day(11).press('ArrowRight');
+  await checkReading('1.8%');
+  await day(7).tap();
+  await checkReading('0.0%');
+  await page.locator('#compare').tap();
+  for (const width of [921, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await day(10).tap();
+    await checkReading('4.8%');
+  }
+});
+
 test('motion lab replays transitions, submission, count and stale responses', async t => {
   const page = await fixture(t, 'motion-lab.html', read(join(skills, 'uxuidesign-motion/assets/motion-lab.html')));
   await page.goto(origin + '/motion-lab.html');

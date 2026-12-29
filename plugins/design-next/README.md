@@ -65,6 +65,7 @@ Each is a single file; open it in a browser.
 - [Style specimens](skills/uxuidesign-explore/assets/styles.html): one page drawn
   in eight styles, switched with the arrow keys.
 - [Motion lab](skills/uxuidesign-motion/assets/motion-lab.html) compares interrupted motion, save feedback, digit changes, and filtered results. Choose **看差异** to pause at the point where the two examples diverge. Drag either handle, change the simulated response, or replay at 0.1×. All data stays in the page.
+- [Dashboard polish](skills/uxuidesign-polish/assets/polish-lab.html) shows five views of one delivery dashboard. Compare the original with a later view at the same width. Select a day to check the line against the counts and reasons for delays. Choose **误导图** to see how averaging can invent a reading on a day with no report.
 
 [PROMPTS.md](PROMPTS.md) has twenty-two standalone prompts for tools that cannot
 install the plugin.
@@ -125,6 +126,8 @@ not measured. The skills still work without a browser and report the visual part
 as not reviewed.
 
 ## Package layout
+
+The tree shows selected files. For interactive examples, see [Open these first](#open-these-first).
 
 ```text
 plugins/design-next/
@@ -191,6 +194,7 @@ node --test tests/design_next_browser.cjs
 - After editing a CSS sample, load it in a browser once; agents copy samples as
   written.
 - For the motion lab, [replay the four comparisons](../../tests/design_next_scenarios.md#动效对照页) at desktop and phone widths. Include a reversed seek and a change to the system motion preference.
+- For dashboard polish, [compare the graph with the daily records](../../tests/design_next_scenarios.md#看板精修对照) and check how the same task goes on a different dataset.
 - For behavior checks in a repository checkout, run the [manual scenarios](../../tests/design_next_scenarios.md) in isolated test copies. Use host invocation records to check skill selection.
 
 ## Status

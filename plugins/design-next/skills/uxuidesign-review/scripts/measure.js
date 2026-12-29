@@ -366,7 +366,9 @@ async function measure(page, options) {
   // 标题和 40 字以内的短文字：数字和单位有没有分在两行，大字的最后一行是不是只剩一两个字。
   const splitUnits = [];
   const lonelyEnd = [];
-  const numberUnit = /(?:\d|(?<=\d\s?)[万亿])\s*([元万亿台件个条项人次天年月日周时分秒度米吨克升倍折页份张套箱辆名位级岁%℃]|(?:小时|[kcmμ]?m|k?g|[KMGT]B|kW|MPa|ms)(?![A-Za-z]))/g;
+  const numberUnit = /\d\s*(?:([万亿])\s*)?([元万亿台件个条项人次天年月日周时分秒度米吨克升倍折页份张套箱辆名位级岁%℃]|(?:小时|[kcmμ]?m|k?g|[KMGT]B|kW|MPa|ms)(?![A-Za-z]))/g;
+  // 右对齐或居中时，换行后的单位仍可能在数字右边。
+  const wraps = (a, b) => a && b && b.top > a.top && !sameLine(a, b);
   const blockOf = (el) => {
     let node = el;
     while (parentOf(node) && /^(inline|contents)/.test(css(node).display)) node = parentOf(node);
@@ -389,14 +391,22 @@ async function measure(page, options) {
       }
       return undefined;
     };
-    // 右对齐或居中的金额断行后，单位仍可能在数字右边，按实际行位置判断。
-    const split = [...text.matchAll(numberUnit)].find((match) => {
-      const number = boxAt(match.index);
-      const unit = boxAt(match.index + match[0].length - match[1].length);
-      return number && unit && unit.top > number.top && !sameLine(number, unit);
-    });
+    // “99万元”可能在“99”后换行，也可能在“万”后换行。每段只报第一处。
+    let split;
+    for (const match of text.matchAll(numberUnit)) {
+      const [part, scale = '', unit] = match;
+      const digit = boxAt(match.index);
+      const last = boxAt(match.index + part.length - unit.length);
+      const first = scale ? boxAt(match.index + part.indexOf(scale)) : last;
+      const beforeUnit = wraps(digit, first);
+      const afterScale = scale && wraps(first, last);
+      if (!beforeUnit && !afterScale) continue;
+      const value = text.slice(0, match.index + 1).match(/[\d,.]+$/)[0];
+      split = beforeUnit ? `${value} / ${scale}${unit}` : `${value}${scale} / ${unit}`;
+      break;
+    }
     if (split) {
-      splitUnits.push([el, { split: `${text.slice(0, split.index + 1).match(/[\d,.]+$/)?.[0] || ''} / ${split[1]}` }]);
+      splitUnits.push([el, { split }]);
       continue;
     }
     const size = num(css(el).fontSize);

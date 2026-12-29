@@ -46,6 +46,35 @@ test('passive measurement, focus order, hidden fields and interrupted cleanup', 
   await load(join(__dirname, 'design_next_measure.js'))(page, measure);
 });
 
+test('compound units report the actual wrap once per short text block', async t => {
+  const page = await fixture(t, 'empty', '');
+  await page.setViewportSize({ width: 390, height: 800 });
+  // Let the local font determine the width of each unbreakable part.
+  await page.setContent(`<!doctype html><html lang="zh-CN"><style>
+    p { margin: 0; font: 20px/1.5 sans-serif; width: min-content }
+    span, .kept { white-space: nowrap }
+    .amount, .decimal, .simple { text-align: right }
+    .wide { width: 10em }
+    .digits { word-break: break-all }
+  </style>
+  <p class="amount"><span>99万</span>元</p>
+  <p class="unit">99<span>万元</span></p>
+  <p class="decimal"><span>3.2亿</span>元</p>
+  <p class="simple">5台</p>
+  <p class="scale">99万</p>
+  <p class="multiple">99万元和5台</p>
+  <p class="kept">99万元</p><p class="wide">99万元</p>
+  <p class="manual">99万<br>元</p><p class="digits">12345</p>
+  <p class="long">${'普通正文'.repeat(11)}99万元</p></html>`);
+  const { splitUnits } = (await measure(page)).readability;
+  assert.deepEqual(splitUnits.items.map(item => [item.example.split(' ')[0], item.split]), [
+    ['p.amount', '99万 / 元'], ['p.unit', '99 / 万元'], ['p.decimal', '3.2亿 / 元'],
+    ['p.simple', '5 / 台'], ['p.scale', '99 / 万'], ['p.multiple', '99 / 万元'],
+  ]);
+  assert.equal(splitUnits.total, 6);
+  assert.deepEqual((await page.evaluate(measure, { breaksOnly: true })).splitUnits, splitUnits);
+});
+
 const measuring = 'uxuidesign-review/references/measuring.md';
 for (const interruption of ['bars', 'sheet']) {
   test('glance screenshot restores styles and closes its page on failure at ' + interruption, async t => {

@@ -63,6 +63,7 @@ Each is a single file; open it in a browser.
   empty, and failed states you can switch to.
 - [Style specimens](skills/uxuidesign-explore/assets/styles.html): one page drawn
   in eight styles, switched with the arrow keys.
+- [Shift handover](skills/uxuidesign-explore/assets/task-views.html) shows the same inspection reports by time and by workshop. In each view, find who reported the latest severe issue and which workshop has the most severe issues. Compare what you have to open or count.
 - [Motion lab](skills/uxuidesign-motion/assets/motion-lab.html) compares interrupted motion, save feedback, digit changes, and filtered results. Choose **看差异** to pause at the point where the two examples diverge. Drag either handle, change the simulated response, or replay at 0.1×. All data stays in the page.
 
 [PROMPTS.md](PROMPTS.md) has twenty-two standalone prompts for tools that cannot
@@ -136,6 +137,7 @@ plugins/design-next/
     ├── uxuidesign-review/     SKILL.md, references/, scripts/measure.js, scripts/inventory.js, assets/examples.html
     ├── uxuidesign-polish/     SKILL.md, references/case-status-panel.md
     ├── uxuidesign-explore/    SKILL.md, references/, assets/switcher.html, assets/styles.html
+    │   └── assets/task-views.html
     ├── uxuidesign-research/   SKILL.md, references/, scripts/dissect.js
     ├── uxuidesign-states/     SKILL.md, references/
     ├── uxuidesign-motion/     SKILL.md, references/, assets/motion-lab.html

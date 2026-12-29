@@ -85,6 +85,7 @@ originals, and contains no text, prompts, code, or images copied from them.
 | [Drag and drop guidelines](https://atlassian.design/components/pragmatic-drag-and-drop/design-guidelines) | Atlassian | Drag preview and drop indicator values |
 | [Human Interface Guidelines, Sidebars](https://developer.apple.com/design/human-interface-guidelines/sidebars) | Apple | Sidebar behavior |
 | [Navigation basics for Windows apps](https://learn.microsoft.com/en-us/windows/apps/design/basics/navigation-basics) | Microsoft | Choosing top or left navigation |
+| [到底什么才叫设计？什么才叫“AI 味”？](https://x.com/tutuMochi/status/2137183809544319305) | tutu (@tutuMochi) | Comparing layouts across tasks and checking which item a value appears to belong to. The inspection and reimbursement examples are original. |
 
 An owner who wants something reworded or removed can open an
 [issue](https://github.com/BlueSkyXN/Codex-is-all-you-need/issues).

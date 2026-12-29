@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点检交班 · 两种布局</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { --ink: #1b2532; --muted: #536273; --line: #dce2e8; --blue: #1457a6; --red: #af3424; }
+  body { margin: 0; font: 14px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; }
+  header { background: #202732; color: #fff; }
+  .picker, main { max-width: 960px; margin: auto; padding-inline: 24px; }
+  .picker { display: flow-root; padding-block: 10px; }
+  .choices { float: left; display: flex; gap: 4px; margin-inline-end: 8px; }
+  label { position: relative; cursor: pointer; }
+  label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  label span { display: block; padding: 10px 14px; border-radius: 6px; line-height: 24px; }
+  :checked + span { color: var(--ink); background: white; font-weight: 600; }
+  input:focus-visible + span, header summary:focus-visible { outline: 2px solid #8ed0ff; outline-offset: 2px; }
+  summary, button { cursor: pointer; }
+  .brief summary { width: fit-content; margin-left: auto; padding-block: 10px; line-height: 24px; }
+  .brief p { clear: left; margin: 8px 0; color: #e1e9f3; }
+  main { padding-block: 32px; }
+  h1, h2, p, ul { margin: 0; }
+  h1 { font-size: 22px; }
+  h2 { font-size: 18px; }
+  .context { margin: 4px 0 24px; color: var(--muted); }
+  .context strong { color: var(--red); }
+  ul { list-style: none; padding: 0; }
+  li { display: grid; grid-template-columns: 4em 3em minmax(0, 1fr) 6em auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  time, .shop, .level { color: var(--muted); }
+  .urgent { color: var(--red); font-weight: 600; }
+  .issue { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; }
+  button { font: inherit; color: var(--blue); border: 1px solid #8392a4; padding: 5px 12px; border-radius: 6px; background: white; }
+  button:hover, main summary:hover { background: #f1f6fc; }
+  main :focus-visible, dialog :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .group { border-top: 1px solid var(--line); }
+  .group summary { padding: 18px 4px; }
+  .group summary::marker { color: var(--blue); }
+  .group summary strong { font-size: 16px; }
+  .counts { float: right; display: flex; gap: 20px; color: var(--muted); }
+  .counts b { min-width: 5em; text-align: end; }
+  .bar { display: flex; height: 8px; margin-top: 12px; background: #c6d3e2; }
+  .bar i { background: var(--red); }
+  .group ul { padding-inline-start: 20px; }
+  dialog { width: min(400px, 100% - 32px); padding: 24px; border: 1px solid var(--line); border-radius: 12px; color: inherit; }
+  dialog::backdrop { background: #111c2d66; }
+  dialog p { margin: 8px 0 20px; }
+  dialog form { text-align: right; }
+  @media (max-width: 680px) {
+    .picker, main { padding-inline: 16px; }
+    label span { padding-inline: 10px; }
+    main { padding-block: 20px; }
+    .context { margin-bottom: 14px; }
+    li { grid-template-columns: auto auto 1fr auto; gap: 4px 10px; }
+    .issue { grid-row: 1; grid-column: 1 / 4; display: block; }
+    .issue strong { display: block; }
+    li button { grid-row: 1 / 3; grid-column: 4; }
+    .group ul { padding: 0; }
+    .counts { gap: 8px; }
+  }
+  @media (max-width: 680px), (pointer: coarse) { button { min-height: 44px; } }
+  @media (forced-colors: active) { :checked + span { text-decoration: underline; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="picker">
+    <div class="choices" role="radiogroup" aria-label="布局">
+      <label><input type="radio" name="view" value="time" checked><span>按时间</span></label>
+      <label><input type="radio" name="view" value="shop"><span>按车间</span></label>
+    </div>
+    <details class="brief">
+      <summary>试做两件事</summary>
+      <p>谁上报了最新一条严重异常？哪个车间的严重异常最多，有几条？</p>
+      <p>切换布局，把两件事各做一遍。留意哪一步要展开明细，哪一步需要自己数。</p>
+    </details>
+  </div>
+</header>
+<main>
+  <h1>待处理异常</h1>
+  <p class="context">早班交接 · <span id="total"></span>，<strong id="urgent"></strong></p>
+  <div id="records"></div>
+</main>
+<dialog aria-labelledby="record-title">
+  <h2 id="record-title"></h2>
+  <p id="report"></p>
+  <form method="dialog"><button>返回列表</button></form>
+</dialog>
+<script>
+// 同一班次的模拟记录。时间均在同一天，两种布局共用明细和排序。
+const records = [
+  ['08:56', '总装', '传送带 2 号', '导向轮异响', '一般', '李岚'],
+  ['08:49', '注塑', '注塑机 A-07', '防护罩螺栓缺失', '严重', '周宁'],
+  ['08:43', '冲压', '液压机 3 号', '油温超过 65℃', '严重', '陈卓'],
+  ['08:37', '总装', '扭矩扳手 04', '校准标贴模糊', '一般', '赵平'],
+  ['08:31', '涂装', '喷涂机器人 R2', '急停按钮失灵', '严重', '许岩'],
+  ['08:24', '冲压', '冲床 2 号', '光栅间歇失效', '严重', '吴清'],
+  ['08:12', '总装', '三坐标测量仪', '校准证书即将到期', '一般', '李岚'],
+  ['08:05', '注塑', '注塑机 A-02', '冷却管渗水', '一般', '周宁'],
+  ['07:58', '总装', '贴标机 1 号', '标签偏移', '一般', '赵平'],
+  ['07:45', '涂装', '排风机 2 号', '电机过热', '严重', '许岩'],
+  ['07:36', '冲压', '液压机 1 号', '高压油管破损', '严重', '陈卓'],
+  ['07:20', '总装', '传送带 1 号', '皮带跑偏', '一般', '李岚'],
+].map(([time, shop, machine, issue, level, reporter]) => ({ time, shop, machine, issue, level, reporter }));
+const severe = rows => rows.filter(row => row.level === '严重').length;
+const dialog = document.querySelector('dialog');
+const stage = document.querySelector('#records');
+document.querySelector('#total').textContent = '共 ' + records.length + ' 条';
+document.querySelector('#urgent').textContent = '严重 ' + severe(records) + ' 条';
+
+function list(rows) {
+  const ul = document.createElement('ul');
+  for (const row of rows) {
+    const li = document.createElement('li');
+    li.innerHTML = `<time>${row.time}</time><span class="level ${row.level === '严重' ? 'urgent' : ''}">${row.level}</span>
+      <div class="issue"><strong>${row.machine}</strong>${row.issue}</div>
+      <span class="shop">${row.shop}车间</span><button aria-label="详情 · ${row.machine}">详情</button>`;
+    li.querySelector('button').onclick = () => {
+      document.querySelector('#record-title').textContent = row.machine + ' · ' + row.issue;
+      document.querySelector('#report').textContent = `${row.shop}车间 · ${row.level} · ${row.time} 由${row.reporter}上报`;
+      dialog.showModal();
+    };
+    ul.append(li);
+  }
+  return ul;
+}
+
+function byShop() {
+  const shops = new Set(records.map(row => row.shop));
+  const groups = Array.from(shops, shop => [shop, records.filter(row => row.shop === shop)]);
+  groups.sort((a, b) => severe(b[1]) - severe(a[1]));
+  const max = Math.max(...groups.map(([, rows]) => rows.length));
+  return groups.map(([shop, rows]) => {
+    const details = document.createElement('details');
+    const count = severe(rows);
+    details.className = 'group';
+    details.innerHTML = `<summary><strong>${shop}车间</strong>
+      <span class="counts">共 ${rows.length} 条<b class="${count ? 'urgent' : ''}">严重 ${count} 条</b></span>
+      <span class="bar" aria-hidden="true" style="width:${100 * rows.length / max}%"><i style="width:${100 * count / rows.length}%"></i></span></summary>`;
+    details.append(list(rows));
+    return details;
+  });
+}
+
+const choices = document.querySelector('.choices');
+function showView() {
+  const view = choices.querySelector(':checked').value;
+  if (view === 'shop') stage.replaceChildren(...byShop());
+  else stage.replaceChildren(list(records));
+  const url = new URL(location.href);
+  url.searchParams.set('view', view);
+  history.replaceState(null, '', url);
+}
+if (new URL(location.href).searchParams.get('view') === 'shop') choices.querySelector('[value="shop"]').checked = true;
+choices.addEventListener('change', showView);
+showView();
+</script>
+</body>
+</html>

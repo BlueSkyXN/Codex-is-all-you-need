@@ -42,7 +42,11 @@
 - 输入先整理再校验：去掉首尾空格，忽略电话和卡号里的空格、横线。姓名不限制字符。
 - 有字数上限时，写明还能写几个字，允许先超出再提示。直接用 `maxlength` 截断，粘贴的内容会悄悄少一截。
 - 提交失败后保留所有已填内容，对的错的都留着。
-- 字段下方给报错预留一行，出现时不把提交按钮往下推。
+- 给常见报错预留位置，提示较长时允许换行，不能为了固定按钮截掉改法。
+
+**第一次点击没有反应。** 在[隔离示例](../assets/control-lab.html#validation)或拦住写入的测试页，填错一项，焦点留在输入框。直接在提交按钮中心按下，等失焦校验出现，在原坐标松开。比较按下前和松开前的按钮边界，再看是否收到点击、进入校验、发出请求。自动化时分开按下和松开，重新定位按钮再点会掩盖位移。
+
+收到点击后提示改正、没有发送请求，是校验拦住了错误输入。若按钮移出按下点且没收到点击，再查报错占位、边框和状态图标。用窄屏两行提示、清除错误和有效值重试作对照。远程校验再试一次旧值的回复晚到，不能覆盖新值的结果。
 
 ### 报错怎么写
 
@@ -153,4 +157,4 @@
 - 危险操作单独放在最后，和普通设置隔开。
 
 ---
-来源：GOV.UK Design System 的 validation、error message、text input、names、file upload、radios（多数有用户测试支撑）；Primer saving；GitLab Pajamas saving and feedback；Ant Design 表单页与反馈；Vercel Web Interface Guidelines 的 Forms；Jakub Krehel `better-accessibility/forms`、`better-writing`；Carbon forms；UI UX Pro Max `ux-guidelines`（106、109、120、131 到 137）；shadcn/ui `rules/forms`；Ludi `b-end-design-system`。许可证见 [THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md)。
+来源：Cuvii [controls](https://github.com/thecuvii/skills/blob/bfd1155ea9e5fb74a88d96662531346dcced44e5/controls/SKILL.md) 的失焦校验和[控件示例](https://cuvii.dev/skills/controls/)；GOV.UK Design System 的 validation、error message、text input、names、file upload、radios（多数有用户测试支撑）；Primer saving；GitLab Pajamas saving and feedback；Ant Design 表单页与反馈；Vercel Web Interface Guidelines 的 Forms；Jakub Krehel `better-accessibility/forms`、`better-writing`；Carbon forms；UI UX Pro Max `ux-guidelines`（106、109、120、131 到 137）；shadcn/ui `rules/forms`；Ludi `b-end-design-system`。许可证见 [THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md)。

@@ -52,6 +52,7 @@
 ## 3. 行高、字距、行长
 
 - 行高写无单位的数值。`24px` 不会随字号变化。
+- 紧凑按钮、标签和输入框里试一行 `审批中 · gypq`。对照同字体、同字号、未裁切的文本，在正常和放大视图看字母下伸部分及中文底部笔画。若有缺口，检查固定高度、行高、内边距和父级裁切。外框没有溢出也要看实际字形。
 - 展示大字 1.1，标题 1.2 到 1.3，正文 1.5 到 1.6。折成三行以上的文字，即使在卡片里也不低于 1.4。
 - 24px 以上的拉丁标题字距收紧 `-0.01em` 到 `-0.02em`，正文保持 0。中文不调字距。
 - 长段落限制行长：中文 35 到 45 字，英文 60 到 75 个字符。
@@ -149,4 +150,4 @@
 | 80 个字母以上的长句全部大写 | 恢复自然大小写 |
 
 ---
-来源：Jakub Krehel `better-typography`；Dembrandt `modular-scale-typography`（按比例推字号、行长和行高联动、放不下时的次序）；Matthew Blode `typography-audit`（比例只是起点、标点只改正文、正反例）；Wondel.ai `web-typography`；Impeccable `typeset`、`operate` 和规则表；Emil Kowalski `apple-design`；Vibe Design Tips 007（思路）；字号和字重取自 [实测数值](../../uxuidesign-research/references/reference-values.md)。
+来源：Cuvii [紧凑控件的字形裁切检查](https://github.com/thecuvii/skills/blob/bfd1155ea9e5fb74a88d96662531346dcced44e5/typography/SKILL.md)；Jakub Krehel `better-typography`；Dembrandt `modular-scale-typography`（按比例推字号、行长和行高联动、放不下时的次序）；Matthew Blode `typography-audit`（比例只是起点、标点只改正文、正反例）；Wondel.ai `web-typography`；Impeccable `typeset`、`operate` 和规则表；Emil Kowalski `apple-design`；Vibe Design Tips 007（思路）；字号和字重取自 [实测数值](../../uxuidesign-research/references/reference-values.md)。

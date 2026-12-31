@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>界面示例 · Design Next</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { --ink: #172c30; --muted: #50656a; --teal: #00685c; --line: #d2dfdf; }
+  body { margin: 0 auto; max-width: 1060px; padding: 0 32px 56px; font: 15px/1.55 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f8faf9; color: var(--ink); }
+  header, .brand { display: flex; align-items: center; gap: 12px; }
+  header { justify-content: space-between; padding: 26px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
+  .brand { font-weight: 700; font-size: 18px; color: var(--ink); }
+  h1, h2, p, ul { margin: 0; }
+  h1 { font-size: 36px; line-height: 1.3; margin: 40px 0 24px; text-wrap: balance; }
+  h2 { font-size: 19px; }
+  ul { list-style: none; padding: 0; }
+  a { color: inherit; text-decoration: none; }
+  a:hover strong, a:hover .question, summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+  :focus-visible { outline: 3px solid #185bc4; outline-offset: 4px; }
+  .feature { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 36px; padding: 32px 40px; background: #103f3d; border-radius: 16px; color: #fff; }
+  .feature h2 { color: #a6e2d6; font-size: 14px; margin-bottom: 10px; }
+  .feature a { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px 0; font-size: 17px; }
+  .feature li + li { border-top: 1px solid #376361; }
+  .feature svg { width: 100%; }
+  .feature a::after, .topics a::after { content: "→"; font-size: 20px; }
+  .topics { margin-top: 40px; display: grid; grid-template-columns: 1fr 3fr; gap: 24px; }
+  .topics h2 { padding-top: 14px; }
+  .topics li { border-top: 1px solid var(--line); }
+  .topics a { display: grid; grid-template-columns: minmax(0, 1fr) 76px auto; gap: 16px; align-items: center; padding-block: 15px; }
+  .topics strong { display: block; font-size: 16px; font-weight: 600; color: var(--ink); }
+  .topics span { color: var(--muted); font-size: 14px; }
+  .topics a::after, code { color: var(--teal); }
+  code { font: 14px ui-monospace, monospace; overflow-wrap: anywhere; }
+  details { margin-top: 40px; padding: 16px 0; border-block: 1px solid var(--line); }
+  summary { cursor: pointer; font-weight: 600; line-height: 44px; }
+  details p { margin: 8px 0; }
+  @media (max-width: 760px) {
+    body { padding: 0 18px 32px; }
+    header { padding: 16px 0; }
+    h1 { font-size: 26px; margin: 28px 0 18px; }
+    .feature { grid-template-columns: 1fr; gap: 12px; padding: 20px; }
+    .feature svg { max-width: 320px; justify-self: center; grid-row: 1; }
+    .feature a { font-size: 15px; }
+    .topics { margin-top: 20px; grid-template-columns: 1fr; gap: 12px; }
+    .topics a { grid-template-columns: 1fr auto; gap: 6px 12px; }
+    .topics a::after { grid-column: 2; grid-row: 1 / 3; }
+    .topics code { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand" lang="en">
+    <svg aria-hidden="true" width="29" height="29" viewBox="0 0 30 30" fill="#00685c">
+      <path d="M1 1h12v28H1zM17 1h12v12H17z"/><circle cx="23" cy="23" r="6"/>
+    </svg>
+    Design Next
+  </div>
+  <span>界面示例</span>
+</header>
+<main>
+  <h1>界面哪里不顺手？</h1>
+  <section class="feature">
+    <div>
+      <h2>动手试试 · 工位预约</h2>
+      <ul>
+        <li><a href="skills/uxuidesign-review/assets/control-lab.html#target"><span class="question">点方框旁的空隙，能选中吗？</span></a></li>
+        <li><a href="skills/uxuidesign-review/assets/control-lab.html#validation"><span class="question">为什么第一次点提交没反应？</span></a></li>
+        <li><a href="skills/uxuidesign-review/assets/control-lab.html#wording"><span class="question">两个“取消”，哪个能保留预约？</span></a></li>
+      </ul>
+    </div>
+    <svg viewBox="0 0 400 192" aria-hidden="true">
+      <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#43716e"/></pattern></defs>
+      <rect width="400" height="192" fill="url(#dots)"/>
+      <g transform="rotate(-5 200 96)">
+        <rect x="38" y="40" width="328" height="120" rx="13" fill="#082c2c"/>
+        <rect x="33" y="33" width="328" height="120" rx="13" fill="#fff"/>
+        <rect x="49" y="49" width="296" height="48" rx="7" fill="#dbf6eb" stroke="#068276" stroke-dasharray="5 4" stroke-width="1.5"/>
+        <rect x="63" y="61" width="24" height="24" rx="5" fill="#00685c"/>
+        <path d="m69 73 4 4 8-9" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M115 73h142" stroke="#336a63" stroke-width="9" stroke-linecap="round"/>
+        <rect x="63" y="110" width="24" height="24" rx="5" fill="none" stroke="#829b99" stroke-width="2"/>
+        <path d="M115 122h102" stroke="#c2d4d1" stroke-width="9" stroke-linecap="round"/>
+      </g>
+      <circle cx="292" cy="69" r="16" fill="none" stroke="#de6c38" stroke-width="2"/>
+      <path d="m292 69 9 57 12-16 16 23 10-7-16-23 21-4Z" fill="#f8be77" stroke="#132f31" stroke-width="3" stroke-linejoin="round"/>
+    </svg>
+  </section>
+  <section class="topics">
+    <h2>阅读与判断</h2>
+    <ul>
+      <li><a href="skills/uxuidesign-review/assets/examples.html#grouping"><span><strong>小标题属于哪一段？</strong>只换上下间距，看看气压该在什么时候检查。</span><code>review</code></a></li>
+      <li><a href="skills/uxuidesign-review/assets/examples.html#inline-code"><span><strong>手机上能看全函数名吗？</strong>缩窄窗口，比较省略和自然换行。</span><code>review</code></a></li>
+      <li><a href="skills/uxuidesign-polish/assets/polish-lab.html"><span><strong>没上报的那天，为什么图上有读数？</strong>选“误导图”，用每天的明细核对折线。</span><code>polish</code></a></li>
+      <li><a href="skills/uxuidesign-review/assets/examples.html"><span><strong>还有哪些常见问题？</strong>并排看表格、表单、报错和加载状态，也可以单看一边。</span><code>review</code></a></li>
+    </ul>
+  </section>
+  <section class="topics">
+    <h2>操作与比较</h2>
+    <ul>
+      <li><a href="skills/uxuidesign-build/assets/list-page.html"><span><strong>翻页后还选着哪几条？</strong>跨页勾选、指派，再撤销操作。</span><code>build</code></a></li>
+      <li><a href="skills/uxuidesign-motion/assets/motion-lab.html"><span><strong>操作被打断，动画跟得上吗？</strong>慢放或拖动时间轴，观察反馈和实际结果。</span><code>motion</code></a></li>
+      <li><a href="skills/uxuidesign-explore/assets/task-views.html"><span><strong>按时间排还是按车间排？</strong>分别找出最新上报人和严重异常最多的车间。</span><code>explore</code></a></li>
+      <li><a href="skills/uxuidesign-explore/assets/styles.html"><span><strong>同一页换个风格会怎样？</strong>切换八种样张，比较信息层次和密度。</span><code>explore</code></a></li>
+      <li><a href="skills/uxuidesign-explore/assets/switcher.html"><span><strong>怎么对照自己的方案？</strong>试用切换器，用方向键逐个比较。</span><code>explore</code></a></li>
+    </ul>
+  </section>
+  <details>
+    <summary>在自己的项目里用 Design Next</summary>
+    <p>安装插件后，把示例旁的短名填在 <code>uxuidesign-</code> 后，再写清要看的页面和操作。只想听判断时用 <code>review</code>，要检查不同状态用 <code>states</code>。</p>
+    <p>Codex　<code>$design-next:uxuidesign-review</code> 评审预约页的两个确认选项。</p>
+    <p>Claude Code　<code>/design-next:uxuidesign-states</code> 在测试页检查工位号报错时的首次提交。</p>
+  </details>
+</main>
+</body>
+</html>

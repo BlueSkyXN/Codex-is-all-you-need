@@ -3,8 +3,8 @@ name: uxuidesign-states
 description: "检查界面在真实状态下会不会坏：用超长、缺失、海量和多语言数据，在不同宽度、手机、键盘操作和深色模式下逐个看，列出坏掉的地方和修法，用户要求时再改。只在用户输入 $design-next:uxuidesign-states 或 /design-next:uxuidesign-states 时使用。"
 disable-model-invocation: true
 metadata:
-  version: "0.2"
-  updated: "2026-12-26"
+  version: "0.3"
+  updated: "2026-12-31"
 ---
 
 # 状态和极端数据检查
@@ -42,6 +42,7 @@ metadata:
 
 - **宽度**：在写入已隔离的测试页检查 320、390、1024、1440，再加项目每个断点本身和它减 1px。每个宽度都重新加载页面，有些代码只在加载时读取宽度。标题、价格和按钮的断行要在 320 到 430 之间多看几个宽度，交互检查的 `phoneBreaks` 会列出来。
 - **测量**：按 [测量方法](../uxuidesign-review/references/measuring.md) 找溢出、截断、过小的点击区域、对比度和看不见的焦点，再用截图确认。
+- **点按**：对容易误触的相邻操作，先[取样看命中对象](../uxuidesign-review/references/measuring.md#7-点在这里会命中谁)。在隔离页点图标边缘、复选框与文字之间和相邻操作分界的两侧，核对改变的是哪一项。表单从填错的字段直接点提交，按[失焦校验](../uxuidesign-review/references/forms.md#3-校验)区分点击落空和正常拦截。
 - **键盘**：脚本只按 Tab 走一遍。弹窗、菜单和主要流程要自己用 Enter、空格、方向键和 Esc 走完：焦点始终看得见，不会跑到浮层后面，关闭后回到原处。
 - **缩放和主题**：浏览器放大到 200%；把文字间距调大再看，数值见 [accessibility.md](../uxuidesign-review/references/accessibility.md) 第 8 节；项目支持深色模式时，深色下重看一遍；开启“减少动态效果”再看一遍。
 - **取不到数据**：让主要接口和次要接口各失败一次，拦截的写法见 worst-case-data.md 的“网络和接口”。没取到的内容不能显示成空状态，数量不能写 0。

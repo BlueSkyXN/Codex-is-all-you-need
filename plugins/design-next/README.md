@@ -53,8 +53,9 @@ this plugin rather than as separate uploads.
 
 ## Open these first
 
-Each is a single file; open it in a browser.
+Open the [example gallery](index.html) from a local copy of the plugin. Pick a question to try the relevant interaction or compare layouts. Keep the plugin directory together so the links work offline. Each demo also opens directly in a browser.
 
+- [Booking controls](skills/uxuidesign-review/assets/control-lab.html): click the gap beside a checkbox, press a button while a field loses focus, and try both ways to cancel a booking. All three examples use local data.
 - [Good and bad examples](skills/uxuidesign-review/assets/examples.html):
   twenty-one pairs covering hierarchy, forms, number formats, failed loads, and overflow.
   Compare [heading spacing](skills/uxuidesign-review/assets/examples.html#grouping) and
@@ -108,6 +109,8 @@ tokens, components, and design documents override all of it.
 
 By default, `measure(page)` reads the current viewport without moving focus, scrolling, resizing, or changing media preferences. The in-page `measure()` call has the same scope.
 
+To check a specific control, [sample its hit area](skills/uxuidesign-review/references/measuring.md#7-点在这里会命中谁) with `measure(page, { hitTargets: [{ target: '#save', size: 44 }] })`. This returns only the sampled points. It never clicks. Verify the actual effect separately in an isolated test page.
+
 | Script | Reports |
 |---|---|
 | [measure.js](skills/uxuidesign-review/scripts/measure.js) | List density, overflow, clipped text and controls, text that spills over its neighbors, sits under another element, or stays transparent, names squeezed into narrow columns, raw values such as `undefined`, longest line, numbers split from their units, font files that failed or were never applied, synthesized bold and italic, type sizes, control heights, radii, spacing, contrast failures, small targets, unnamed controls, nested cards, and common template patterns. With Playwright also text that phones never show, bad breaks at six more phone widths, the fonts actually rendered (Chromium only), invisible keyboard focus, dark mode contrast, and motion that ignores the reduced motion setting |
@@ -134,11 +137,11 @@ The tree shows selected files. For interactive examples, see [Open these first](
 plugins/design-next/
 ├── .codex-plugin/plugin.json
 ├── .claude-plugin/plugin.json
-├── README.md, PROMPTS.md, THIRD_PARTY_NOTICES.md
+├── README.md, index.html, PROMPTS.md, THIRD_PARTY_NOTICES.md
 ├── LICENSES/
 └── skills/
     ├── uxuidesign-build/      SKILL.md, references/from-design.md, assets/list-page.html
-    ├── uxuidesign-review/     SKILL.md, references/, scripts/measure.js, scripts/inventory.js, assets/examples.html
+    ├── uxuidesign-review/     SKILL.md, references/, scripts/measure.js, scripts/inventory.js, assets/examples.html, assets/control-lab.html
     ├── uxuidesign-polish/     SKILL.md, references/case-status-panel.md
     ├── uxuidesign-explore/    SKILL.md, references/, assets/switcher.html, assets/styles.html
     │   └── assets/task-views.html

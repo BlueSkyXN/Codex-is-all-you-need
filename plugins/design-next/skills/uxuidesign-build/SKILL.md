@@ -3,8 +3,8 @@ name: uxuidesign-build
 description: "做新的页面、弹窗、表单或组件：先定主次和骨架，用项目已有的组件和变量，连同空、加载、报错一起做好；有设计稿时照稿还原；也回答用弹窗还是抽屉、数据用什么图这类选择。只在用户输入 $design-next:uxuidesign-build 或 /design-next:uxuidesign-build 时使用，平时写功能带到的界面不用。"
 disable-model-invocation: true
 metadata:
-  version: "0.2"
-  updated: "2026-12-29"
+  version: "0.3"
+  updated: "2026-12-31"
 ---
 
 # 做界面
@@ -42,6 +42,7 @@ metadata:
 | 官网、落地页、定价 | [page-types-public.md](../uxuidesign-review/references/page-types-public.md) |
 | 按钮、选择控件、弹窗、表格操作、筛选 | [components.md](../uxuidesign-review/references/components.md) |
 | 表单和设置项：结构、报错句式、怎么保存 | [forms.md](../uxuidesign-review/references/forms.md) |
+| 操作按钮、确认选项、结果提示 | [copy.md](../uxuidesign-review/references/copy.md) 第 2 到 4 节，按实际生效范围选词 |
 | 数字、金额、时间、空值、脱敏 | [data-format.md](../uxuidesign-review/references/data-format.md) |
 | 大标题、价格、长文、中英文混排 | [typography.md](../uxuidesign-review/references/typography.md)；要加载字体再读 [fonts.md](../uxuidesign-review/references/fonts.md) |
 | 图表 | [charts.md](../uxuidesign-review/references/charts.md) |
@@ -66,6 +67,8 @@ metadata:
 4. 放进一条特别长的、一条缺字段的数据，再看一次。
 5. 按第 1 节写的依据核实结果。只读页从页面读出答案，再对照源数据。可操作的页面从入口走到结果，例如保存后重新打开，逐项核对提交的字段。涉及发送、支付、删除或改动真实数据时，用隔离环境或模拟请求验证。未经明确授权不执行真实操作，写清模拟了哪一步、哪些没测。
 6. 和项目里旁边的页面并排，看像不像同一个产品。
+
+改了控件时，在隔离页从边缘点一次，再只用键盘完成相同操作。包了一层现成组件时，对照[原组件的行为](../uxuidesign-review/references/components.md#1-先用现成的)。会在失焦时报错的表单，按 [forms.md](../uxuidesign-review/references/forms.md) 第 3 节核对第一次点击。
 
 有问题就改完再看。改了三轮主次还不清楚，说明骨架选错了，回到第 2 节。没有浏览器时，说明视觉部分没有看过。
 

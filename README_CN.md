@@ -207,8 +207,7 @@ Design Next 是用于设计和改进产品界面的独立插件：做新页面�
 codex plugin add design-next@codex-is-all-you-need
 ```
 
-skill 列表、正反例子和页面脚本用法见
-[plugins/design-next/README.md](plugins/design-next/README.md)。
+用浏览器打开本地的[界面示例](plugins/design-next/index.html)，可以试点控件、对照不同布局。Skill 列表和页面脚本用法见 [Design Next 使用说明](plugins/design-next/README.md)。
 
 Computer Use On Demand 让 ZCode 和 Antigravity CLI 按需调用 macOS 上 ChatGPT 桌面版提供的 Computer Use 运行时。在 Codex 中运行以下命令可安装配置指导 Skill。
 

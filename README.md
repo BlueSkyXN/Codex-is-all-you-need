@@ -219,8 +219,7 @@ judgment on an interface:
 codex plugin add design-next@codex-is-all-you-need
 ```
 
-See [plugins/design-next/README.md](plugins/design-next/README.md) for its skills,
-rendered examples, and page scripts.
+Open the [example gallery](plugins/design-next/index.html) in a local copy to try the controls and compare layouts. See the [Design Next guide](plugins/design-next/README.md) for its skills and page scripts.
 
 Computer Use On Demand connects ZCode and Antigravity CLI to the Computer Use runtime in the ChatGPT desktop app on macOS. Install the setup skill in Codex with the following command.
 

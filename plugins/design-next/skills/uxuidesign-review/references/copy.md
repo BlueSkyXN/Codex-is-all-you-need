@@ -25,6 +25,14 @@
 
 ## 2. 按钮和链接
 
+先单看按钮，写下用户会预期哪个对象发生什么变化。再沿点击处理函数查到实际调用，核对作用范围、保留的内容和生效时机。涉及写入时，在隔离页用回执或重新读取的记录核实。只有截图时可以指出歧义，不能断定实际删了什么。若实现违反需求，先报行为问题，不能改个动词来迁就错误实现。
+
+| 看到的字 | 查到的行为 | 建议 |
+|---|---|---|
+| 删除成员 | 只解除项目和账号的关联，账号仍可登录 | 移出项目 |
+| 保存 | 已自动保存，点击只收起设置面板 | 关闭 |
+| 已生成报告 | 只拿到任务编号，结果还在排队 | 已提交生成任务，提供查看进度的入口 |
+
 - 动词开头，写明结果：“创建订单”“删除 12 个文件”。不写“确定”“提交”“OK”。
 - 同一件事从头到尾一个词。菜单里叫“归档”，提示里就不叫“移到存储”。
 - 点了还要再填内容或再确认的，末尾加省略号：“驳回…”“重命名…”。
@@ -43,6 +51,7 @@
 ```
 
 - 标题写动作和对象，正文写失去什么、有几个，按钮重复动作。
+- 动作本身就是取消、退出或放弃时，两个按钮都写结果。对照[取消预约](../assets/control-lab.html#wording)：“保留预约 / 取消预约”比“取消 / 取消预约”少一次猜测。普通关闭没有歧义时，保留简短的“取消”。
 - 影响他人时写出来：“设计组的 8 位成员将无法访问。”
 - 能撤销的操作不问，做完后提供撤销：“已归档”加“撤销”按钮。
 
@@ -108,4 +117,4 @@
 - 新文案写之前，先看语言包里已有的用词。
 
 ---
-来源：Ant Design 文案规范；Semi Design 文案规范；GOV.UK Design System error message；Jakub Krehel `better-writing`；Impeccable `clarify`；Carbon content、common actions；Vercel Web Interface Guidelines；Emil Kowalski `fix-layout-shift`。
+来源：Cuvii [wording](https://github.com/thecuvii/skills/blob/bfd1155ea9e5fb74a88d96662531346dcced44e5/wording/SKILL.md) 的动作核对和确认选项；Ant Design 文案规范；Semi Design 文案规范；GOV.UK Design System error message；Jakub Krehel `better-writing`；Impeccable `clarify`；Carbon content、common actions；Vercel Web Interface Guidelines；Emil Kowalski `fix-layout-shift`。

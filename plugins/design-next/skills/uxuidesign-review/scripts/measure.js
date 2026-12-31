@@ -245,8 +245,8 @@ async function measure(page, options) {
     function sample(name, x, y) {
       const hit = document.elementFromPoint(x, y);
       if (!hit) return { name, x, y, status: 'outside' };
-      // label 内的链接或另一个按钮有自己的动作，不能归给外层标签。
-      const owner = hit.closest('a[href],button,input,textarea,select,summary,label,[role="button"],[role="link"],[role="checkbox"],[role="switch"]');
+      // 标签内有独立动作的控件优先。图像映射中没有 href 的区域仍可触发外层标签。
+      const owner = hit.closest('a[href],area[href],audio[controls],button,input,textarea,select,summary,label,[role="button"],[role="link"],[role="checkbox"],[role="switch"]');
       const matches = owner === control || (owner?.tagName === 'LABEL' && owner.control === control)
         || (!owner && control.contains(hit));
       const top = owner || hit;

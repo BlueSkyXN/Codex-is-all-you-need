@@ -81,6 +81,7 @@ originals, and contains no text, prompts, code, or images copied from them.
 
 | Work | Owner | Used for |
 |---|---|---|
+| [Teaching agents product design at Vercel](https://vercel.com/blog/teaching-agents-product-design-at-vercel) | John Phamous, Vercel | Checking when to reuse a shipped pattern, recording approved decisions, and comparing agent behavior with and without a skill. The export example and bookmobile exercise are original. |
 | [Vibe Design Tips](https://vibedesign.tips/zh/) and [kubai087/vibedesign-skills](https://github.com/kubai087/vibedesign-skills) | © 2026 Kubai | Rules on overlays, choice controls, loading, empty states, crowded layouts, sidebars, scroll bars, mixed Chinese and Latin text, and AI chat; an [index of all 36 tips](skills/uxuidesign-research/references/vibe-tips.md) that links to the author's own pages |
 | [Product Design](https://qoder.com/zh/marketplace/plugin?id=product-design) and [Design Review](https://qoder.com/zh/marketplace/plugin?id=official_eCpWT60l), Qoder marketplace | Their publishers | State categories, product scenarios, checking a build against its design |
 | [Mose](https://mose.lol/) | Not named on the site | What a component description should cover, what a component leaves to the page, controls beside a live preview |

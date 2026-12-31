@@ -3,8 +3,8 @@ name: uxuidesign-polish
 description: "把点名的界面一轮轮改好：先查清前几遍为什么没改好，对照同类成品找差距，从信息主次到动效逐层修改，每轮截图复查。只在用户输入 $design-next:uxuidesign-polish 或 /design-next:uxuidesign-polish 时使用，顺手改个样式不用。"
 disable-model-invocation: true
 metadata:
-  version: "0.4"
-  updated: "2026-12-29"
+  version: "0.5"
+  updated: "2026-12-31"
 ---
 
 # 界面打磨
@@ -13,7 +13,7 @@ metadata:
 
 开始或续办时，先按[设计判断](../uxuidesign-review/references/design-judgment.md)第 4 节核对本次范围和已确认的取舍。涉及写入时用隔离环境或模拟请求。
 
-- 局部修复先复现问题。只做轻量精修时，保留原文和结构，只调整用户点名的部分。两种情况都在相同条件下对照改前画面，复验原问题、受影响的操作和状态。通过就交付，无需找标杆或凑轮数。
+- 局部修复先复现问题。只做轻量精修时，保留原文和结构，只调整用户点名的部分。两种情况都在相同条件下对照改前画面，复验原问题、受影响的操作和状态。修某个入口的默认行为时，复验手动改选和返回，再查共用控件的其他入口是否仍按各自的约定工作。通过就交付，无需找标杆或凑轮数。
 - 整页打磨按第 1 到 7 节做，见[完整案例](references/case-status-panel.md)。
 
 精修看板时，先从明细挑出峰值、零值和缺测位置，在原图和改后图上各找一次。原图已有矛盾时列出差异，有可靠来源且允许纠正时才改读数。见[图表精修](../uxuidesign-review/references/charts.md)和[整页对照](assets/polish-lab.html)。示例的五幅画面用来分辨每处改动的作用，实际只处理获准的部分。
@@ -57,7 +57,7 @@ metadata:
 
 每一层的细则在检查顺序里有链接，页面骨架见 [数据和管理类](../uxuidesign-review/references/page-types.md)、[流程和内容类](../uxuidesign-review/references/page-types-flow.md)，图表精修见 [charts.md](../uxuidesign-review/references/charts.md)，模板感重时看 [ai-tells.md](../uxuidesign-review/references/ai-tells.md)，动效取值见 [values.md](../uxuidesign-motion/references/values.md)。几份资料说法不一时按 [conflicts.md](../uxuidesign-review/references/conflicts.md) 取舍，不临时各取一半。
 
-改样式前先分清偏差属于哪一种，修在对应的地方：缺一个变量，加变量；某处自己写了一份，换成公共组件；和同类页面做法不一样，跟同类页面对齐；只是这一处没做完，就地补完。
+改样式前先分清偏差属于哪一种。缺变量时补变量，重复实现时复用公共组件，只差局部细节时就地补完。和同类页面不同的地方，按[设计判断](../uxuidesign-review/references/design-judgment.md)第 5 节核对后再决定是否统一，保留有依据的例外。
 
 ## 4. 每轮都复查
 

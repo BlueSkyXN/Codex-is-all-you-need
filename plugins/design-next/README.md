@@ -16,7 +16,7 @@ structure before surface. Skill text is written in Chinese.
 | `uxuidesign-research` | Learn how good products solve one problem, or how a site or effect was built | No | One recommendation, or an explanation, is given with checked evidence |
 | `uxuidesign-states` | Check states, interrupted writes, recovery, worst-case data, widths, phones, and keyboard use | Only when asked | Relevant transitions are checked and missing or untested states are listed |
 | `uxuidesign-motion` | Decide what should move, tune drag and release, or fix a transition | Yes, unless you only ask | Controls stay usable through interruptions and reduced motion. Feedback matches the actual result |
-| `uxuidesign-system` | Write `DESIGN.md`, merge one-off styles, add a dark theme, and record rules | Only for merging and themes | Rules, open conflicts, and kept exceptions are recorded |
+| `uxuidesign-system` | Write `DESIGN.md`, merge one-off styles, add a dark theme, and document product decisions | Only for merging and themes | Confirmed rules, their sources, exceptions, and open questions are identified |
 
 The skills wait to be called. Seven run only when you type their command:
 
@@ -43,6 +43,7 @@ certification, and full native app guidelines.
   components, tokens, or navigation that reach other pages are described first.
   Full-page polishing stops after at most three rounds of edits unless you ask it to go on. Two checks can use the same revision.
 - **Evidence.** A read-only view can succeed without a primary button. Check what the reader can conclude against the source data. For writes, use an isolated test environment or mock requests. A timeout can leave the outcome unknown. Check the original operation before offering another submission.
+- **Reusing a pattern.** Two pages can share a button and act on different records. Check the current task, approved scope, and actual behavior before copying a default. When asked to [document a decision](skills/uxuidesign-system/references/product-decisions.md), keep it with the relevant workflow and preserve any exceptions. No new project file is required.
 - **Resuming a review or polish pass.** Check the [original content and approved decisions](skills/uxuidesign-review/references/design-judgment.md) against the current task. Keep the original baseline available across sessions. For a light polish, preserve copy and structure and recheck the affected states.
 - **Delivery.** Commits, pushes, pull requests, and deployments follow your
   request and the project's instructions.
@@ -200,7 +201,7 @@ node --test tests/design_next_browser.cjs
   written.
 - For the motion lab, [replay the four comparisons](../../tests/design_next_scenarios.md#动效对照页) at desktop and phone widths. Include a reversed seek and a change to the system motion preference.
 - For dashboard polish, [compare the graph with the daily records](../../tests/design_next_scenarios.md#看板精修对照) and check how the same task goes on a different dataset.
-- For behavior checks in a repository checkout, run the [manual scenarios](../../tests/design_next_scenarios.md) in isolated test copies. Use host invocation records to check skill selection.
+- For behavior checks in a repository checkout, run the [manual scenarios](../../tests/design_next_scenarios.md) in isolated copies. Use host records to check skill selection. The [bookmobile exercise](../../tests/design_next_scenarios.md#流动图书馆) compares decisions with and without the skill on the same interface.
 
 ## Status
 

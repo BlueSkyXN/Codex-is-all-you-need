@@ -901,6 +901,26 @@ test('shift handover: both layouts answer the same two questions', async t => {
   }
 });
 
+test('bookmobile input: both stages start in number order and allow manual route order', async t => {
+  const page = await fixture(t, 'books', read(join(__dirname, 'design_next_bookmobile/index.html')));
+  const numbers = () => page.locator('tbody td:first-child').allTextContents();
+  const byNumber = ['102', '107', '109', '114', '126'];
+  const byRoute = ['109', '126', '102', '114', '107'];
+  // Keep the same starting behavior for both versions of the product decision.
+  for (const width of [1024, 320]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto(origin + '/books');
+    for (const stage of ['装车', '发书', '装车']) {
+      await page.getByRole('radio', { name: stage }).check();
+      assert.equal(await page.getByRole('radio', { name: '预约号升序' }).isChecked(), true);
+      assert.deepEqual(await numbers(), byNumber);
+      await page.getByRole('radio', { name: '末站优先' }).check();
+      assert.deepEqual(await numbers(), byRoute);
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  }
+});
+
 test('receipt spacing changes visual grouping without moving the next record or rebinding the button', async t => {
   const page = await fixture(t, 'claims', read(join(__dirname, 'design_next_grouping.html')));
   const boxes = () => page.locator('article > div').evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON()));

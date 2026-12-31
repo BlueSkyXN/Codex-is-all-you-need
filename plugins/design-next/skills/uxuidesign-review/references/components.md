@@ -40,6 +40,16 @@
 
 示例数据从外面传，不写成默认值。写成默认值后，哪一页漏传参数，用户就会看到假数据。
 
+**给已有控件包一层时**，拿同一个调用方分别用原件和封装件完成操作，先查这三处：
+
+| 操作 | 对照什么 | 常见原因 |
+|---|---|---|
+| 用键盘打开菜单，按 Esc 关闭，再打开 | 只打开一次，焦点回到触发器，展开状态跟着切换 | 丢了 `ref`、事件、`aria-expanded` 或状态属性。优先用库自带的焦点和按键处理 |
+| 把普通按钮用作表单提交 | 点击、回车各试一次，每次只提交一次，校验仍生效 | 默认的 `type="button"` 盖掉了调用方传入的 `submit`，或合并事件时重复调用 |
+| 把导航链接做成按钮样式 | 仍能复制链接、在新标签页打开，读屏名称和角色正确 | 多包了一层按钮，或给链接强加了按钮角色 |
+
+按组件库的组合方式保留原生属性、调用方传入的事件和状态样式。调用方可以取消默认动作时，再试取消分支。只在代码里看到参数透传时，交互仍待验证。
+
 ## 2. 按钮
 
 | 层级 | 数量 | 用在 |
@@ -202,4 +212,4 @@
 | 关闭 | 收起窗口，不改变内容 |
 
 ---
-来源：shadcn/ui `rules/composition`、`rules/forms`；Carbon 的 dialog、status indicator、data table、filtering、common actions、tooltip、date picker、pagination、tabs 页；GOV.UK Design System 的 radios、tag、tabs、pagination；PatternFly 的 bulk selection、status and severity；GitLab Pajamas affordance；Ant Design 按钮与列表；Ludi `b-end-design-system`（浮层宽度、筛选）；Jakub Krehel；interface-design；Emil Kowalski `fix-layout-shift`；Mose（组件和页面的分工，思路）；Vibe Design Tips 002、009、016、017、020、025、026、032（思路，原文见 [索引](../../uxuidesign-research/references/vibe-tips.md)）。
+来源：Cuvii [封装基础组件](https://github.com/thecuvii/skills/blob/bfd1155ea9e5fb74a88d96662531346dcced44e5/controls/references/primitives.md)；shadcn/ui `rules/composition`、`rules/forms`；Carbon 的 dialog、status indicator、data table、filtering、common actions、tooltip、date picker、pagination、tabs 页；GOV.UK Design System 的 radios、tag、tabs、pagination；PatternFly 的 bulk selection、status and severity；GitLab Pajamas affordance；Ant Design 按钮与列表；Ludi `b-end-design-system`（浮层宽度、筛选）；Jakub Krehel；interface-design；Emil Kowalski `fix-layout-shift`；Mose（组件和页面的分工，思路）；Vibe Design Tips 002、009、016、017、020、025、026、032（思路，原文见 [索引](../../uxuidesign-research/references/vibe-tips.md)）。

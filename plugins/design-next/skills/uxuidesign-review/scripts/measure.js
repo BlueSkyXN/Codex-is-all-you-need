@@ -2,6 +2,10 @@ async function measure(page, options) {
   // measure(page) 和浏览器里的 measure() 默认只读当前视口。多宽度和键盘检查会触发页面事件，
   // 仅在写入已隔离的测试页显式调用 measure(page, { interactive: true })。见 ../references/measuring.md。
   if (page && typeof page.evaluate === 'function') {
+    if (options?.hitTargets !== undefined) {
+      if (options.interactive) throw new Error('请分开运行 hitTargets 和 interactive。');
+      return page.evaluate(measure, { hitTargets: options.hitTargets });
+    }
     if (options?.interactive !== true) return page.evaluate(measure);
     const original = page.viewportSize();
     if (!original) throw new Error('交互检查需要可恢复尺寸的独立测试视口。');
@@ -204,6 +208,65 @@ async function measure(page, options) {
   const scrolled = page?.scrolled === true;
   // 字体换上来之后文字会重新折行，等它加载完再量，最多等 3 秒。
   await Promise.race([document.fonts.ready, new Promise((done) => setTimeout(done, 3000))]);
+
+  // 只取当前视口的命中点，不派发事件。预期区域由调用者指定，避免把相邻操作也算进热区。
+  if (page?.hitTargets !== undefined) {
+    if (page.interactive) throw new Error('请分开运行 hitTargets 和 interactive。');
+    if (!Array.isArray(page.hitTargets)) throw new TypeError('hitTargets 需要一个数组。');
+    return { hitTargets: page.hitTargets.map(probeTarget) };
+  }
+
+  function probeTarget(request) {
+    const { target, area, size, gapTo } = request || {};
+    const unique = (query) => {
+      if (typeof query !== 'string' || !query.trim()) throw new Error('需要 CSS 选择器');
+      const matches = document.querySelectorAll(query);
+      if (matches.length !== 1) throw new Error(`${query} 匹配了 ${matches.length} 个元素`);
+      const el = matches[0];
+      if (!el.getClientRects().length) throw new Error(`${query} 没有布局框`);
+      return el;
+    };
+    let control, bounds, caption;
+    try {
+      control = unique(target);
+      bounds = area === undefined ? control : unique(area);
+      if (gapTo !== undefined) caption = unique(gapTo);
+    } catch (error) {
+      return { target, reason: error.message };
+    }
+    if (size !== undefined && (area !== undefined || !Number.isFinite(size) || size <= 0)) {
+      return { target, reason: 'size 需要正数，不能和 area 同用' };
+    }
+    const box = bounds.getBoundingClientRect();
+    if (!box.width || !box.height) return { target, reason: '待测区域没有宽度或高度' };
+    const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+    const dx = Math.max(0, (size ?? box.width) / 2 - 1);
+    const dy = Math.max(0, (size ?? box.height) / 2 - 1);
+    function sample(name, x, y) {
+      const hit = document.elementFromPoint(x, y);
+      if (!hit) return { name, x, y, status: 'outside' };
+      // label 内的链接或另一个按钮有自己的动作，不能归给外层标签。
+      const owner = hit.closest('a[href],button,input,textarea,select,summary,label,[role="button"],[role="link"],[role="checkbox"],[role="switch"]');
+      const matches = owner === control || (owner?.tagName === 'LABEL' && owner.control === control)
+        || (!owner && control.contains(hit));
+      const top = owner || hit;
+      return { name, x, y, status: matches ? 'target' : 'other', hit: top.localName + (top.id ? '#' + top.id : '') };
+    }
+    const points = [sample('center', cx, cy), sample('left', cx - dx, cy), sample('right', cx + dx, cy),
+      sample('top', cx, cy - dy), sample('bottom', cx, cy + dy)];
+    if (caption) {
+      const a = control.getBoundingClientRect(), b = caption.getBoundingClientRect();
+      points.push(sample('label', b.left + b.width / 2, b.top + b.height / 2));
+      const left = Math.max(a.left, b.left), right = Math.min(a.right, b.right);
+      const top = Math.max(a.top, b.top), bottom = Math.min(a.bottom, b.bottom);
+      if ((left > right && top < bottom) || (top > bottom && left < right)) {
+        points.push(sample('gap', (left + right) / 2, (top + bottom) / 2));
+      } else {
+        points.push({ name: 'gap', status: 'unknown', reason: '两框之间没有可单独取样的水平或垂直间隙' });
+      }
+    }
+    return { target, points };
+  }
 
   const elements = [];
   const collect = (root) => {

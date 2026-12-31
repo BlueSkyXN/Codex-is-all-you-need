@@ -2,8 +2,8 @@
 name: dev-pr-review
 description: Use for reviewing a branch, pull request, local diff, or implementation plan before merge, including alignment of existing PR metadata with the diff and delivery state.
 metadata:
-  version: "0.4"
-  updated: "2026-07-12"
+  version: "0.5"
+  updated: "2026-12-31"
 ---
 
 # PR review workflow
@@ -69,6 +69,8 @@ for correctness, regressions, security, compatibility, and test coverage.
      overhead by default
    - Confirm that a smaller alternative still satisfies the repository contract
    - Name a concrete smaller alternative for each finding
+   - For reuse, cite the existing path and symbol. Compare a caller's boundary case, such as an empty value or an error, with the proposed replacement. If they differ, account for that difference or drop the recommendation.
+   - Before recommending a cache or removing one, identify the repeated work or the consumer that relies on stable identity. Check invalidation and cost on the affected path. Resolve competing suggestions into one recommendation per cause, keeping any distinct impacts and evidence.
 
 ## Output
 

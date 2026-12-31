@@ -2,8 +2,8 @@
 name: uxuidesign-review
 description: "评审产品界面并给出问题清单，不改代码。检查任务能否完成、信息是否误导、视觉层次、组件状态、键盘操作和动效，也核对设计稿差异。每条写清位置、证据、影响和改法。只在用户明确要求评价界面时使用，例如“看看这个界面哪里不好”“设计走查”“UI review”“和设计稿对一下”，或输入 $design-next:uxuidesign-review、/design-next:uxuidesign-review。写功能、改样式、修缺陷时不用，改完界面后也不自动跟一次评审。"
 metadata:
-  version: "0.6"
-  updated: "2026-12-29"
+  version: "0.7"
+  updated: "2026-12-31"
 ---
 
 # 界面评审
@@ -53,6 +53,8 @@ metadata:
 | 官网、落地页、定价 | [references/page-types-public.md](references/page-types-public.md) |
 | 有图表 | [references/charts.md](references/charts.md) |
 | 用户关心“AI 味”，或测量结果有 `tells` | [references/ai-tells.md](references/ai-tells.md) |
+| 点不到、容易点错、第一次提交没反应 | [定点检查](references/measuring.md#7-点在这里会命中谁)、[表单校验](references/forms.md#3-校验)，对照[工位预约](assets/control-lab.html) |
+| 操作名称、确认选项或结果提示有歧义 | 按 [copy.md](references/copy.md) 第 2、3 节核对实际改变和保留的内容 |
 | 标题归属不清、字号相近 | [references/typography.md](references/typography.md) 第 1 节，对照 [正反例子](assets/examples.html#grouping) |
 | 文字太密、看着散、换行别扭 | [references/typography.md](references/typography.md) 第 3、4 节 |
 | 中英文或行内代码看起来大小不一、上下错位 | [references/fonts.md](references/fonts.md) 第 2、4 节 |

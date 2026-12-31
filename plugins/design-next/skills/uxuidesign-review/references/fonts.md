@@ -67,6 +67,7 @@ O0-001   IL1-102   DEV-01   2026-12-25 09:08:36
 - 文字用 `font-display: swap`，先用后备字体显示出来。图标字体用 `block`，否则会先露出一串字母。
 - 只预加载首屏用到的一两个文件：`<link rel="preload" href="/fonts/brand-400.woff2" as="font" type="font/woff2" crossorigin>`。少了 `crossorigin` 会下载两遍。
 - 英文字体文件加起来控制在 200KB 以内。
+- 语言菜单里几个字符也可能用到额外的字体分片。用同一页面、相同语言和空缓存，分别看菜单收起、打开时的字体请求，再只把语言名换成系统字体作对照。核对新增请求确实来自菜单，检查各语言字形和焦点框后再决定是否更换。正文用到的分片不要算作菜单开销。
 - 字体换上来时整页动一下，见 [现象和修法](../../uxuidesign-states/references/failure-signatures.md) 第 2 节。
 - 不用 `transform: scaleX()` 把字压窄，笔画会粗细不匀。要窄就换窄体，或用可变字体的 `font-stretch`。
 - 授权要写明能用在网页上。系统字体只在样式里写名字，不把字体文件放到服务器上。
@@ -116,4 +117,4 @@ async (page) => {
 保留阻断字体时的截图，解除拦截后重新加载，确认目标字体确实用上了。固定文案、容器宽度、缩放和页面状态，分别记录两次的实际字体、行数、文字块高度和下方按钮的上边缘位置。若按钮移出首屏或文字被裁，写明影响。比较两次静态渲染只能说明后备字体与目标字体的排版差异；要判断加载期间是否跳动，另看同一次加载的录屏或性能记录。
 
 ---
-来源：Matthew Blode `typography-audit`（字体加载、字重、搭配、界面字体的正反例）；Wondel.ai `web-typography`（按实际字号和真实内容评估、易混字符、加载和体积、搭配）；Dembrandt `modular-scale-typography`。易混字形、中文字体体积、`check()` 的行为为本插件实测；微软雅黑的字重见 [Microsoft Typography](https://learn.microsoft.com/en-us/typography/font-list/microsoft-yahei)。许可证见 [THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md)。
+来源：Cuvii [语言菜单的字体加载](https://github.com/thecuvii/skills/blob/bfd1155ea9e5fb74a88d96662531346dcced44e5/typography/references/font-loading.md)；Matthew Blode `typography-audit`（字体加载、字重、搭配、界面字体的正反例）；Wondel.ai `web-typography`（按实际字号和真实内容评估、易混字符、加载和体积、搭配）；Dembrandt `modular-scale-typography`。易混字形、中文字体体积、`check()` 的行为为本插件实测；微软雅黑的字重见 [Microsoft Typography](https://learn.microsoft.com/en-us/typography/font-list/microsoft-yahei)。许可证见 [THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md)。

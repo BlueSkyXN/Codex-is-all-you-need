@@ -9,9 +9,9 @@
 | 2 布局、分组、密度 | 把文字换成灰条，能不能看出分成几组？同类信息是不是总在同一个位置？ | [layout.md](layout.md) |
 | 3 对齐、间距、尺寸 | 左边缘有几条线？同一角色的控件等高吗？ | [layout.md](layout.md)、[visual-details.md](visual-details.md) |
 | 4 文字和颜色 | 标题、正文、辅助信息一眼分得开吗？每种颜色说得出含义吗？ | [typography.md](typography.md)、[color.md](color.md)；要加载或更换字体时加上 [fonts.md](fonts.md) |
-| 5 组件和状态 | 控件选对了吗？加载、空、报错、禁用都有样子吗？ | [components.md](components.md)、[forms.md](forms.md)、[状态模式](../../uxuidesign-states/references/state-patterns.md) |
+| 5 组件和状态 | 控件选对了吗？点在边缘和间隙会触发什么？加载、空、报错、禁用时还能完成任务吗？ | [components.md](components.md)、[定点检查](measuring.md#7-点在这里会命中谁)、[forms.md](forms.md)、[状态模式](../../uxuidesign-states/references/state-patterns.md) |
 | 6 动效 | 动画说明了什么？会不会妨碍高频操作？打断后画面、可用操作和实际结果是否一致？ | [动效取值](../../uxuidesign-motion/references/values.md)、[微交互](../../uxuidesign-motion/references/interactions.md)、[打断测试](../../uxuidesign-motion/references/fixes.md) |
-| 7 文案和数据 | 不读这句话，用户会做错什么？数字、时间、空值是不是一种写法？ | [copy.md](copy.md)、[data-format.md](data-format.md) |
+| 7 文案和数据 | 只读按钮能预期实际结果吗？删掉说明会误导谁？数字、时间、空值是不是一种写法？ | [copy.md](copy.md)、[data-format.md](data-format.md) |
 
 想直观看到差别，打开 [../assets/examples.html](../assets/examples.html)：二十一组正反例子，按上面的顺序排。
 

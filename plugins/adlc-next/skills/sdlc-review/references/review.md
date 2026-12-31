@@ -47,6 +47,12 @@ Spend effort in proportion to risk:
 Verify claims that are cheap to check yourself: run the test, read the code
 path. Do not accept "tests pass" without output.
 
+### When a change looks redundant or expensive
+
+- For a reuse finding, locate the existing file and symbol. Compare the contract at the changed call site, including at least one input where the implementations might differ. A date formatter that turns a missing value into a dash cannot directly replace one that leaves the exported cell blank. Name a compatible call or keep the distinction.
+- Check the reason for caching before recommending either adding or removing it. Look for repeated expensive work, a consumer that depends on stable identity, and what invalidates the result. A cheap calculation alone says little about a callback used to subscribe and unsubscribe. If speed is the concern and cost is unknown, name the measurement needed.
+- Combine findings with the same cause. Give one recommendation that preserves the required behavior and identify the affected callers. If a trade-off remains open, give the evidence for the choice and name the decision needed instead of asking for opposite edits.
+
 ## Classification
 
 Give every current requirement and every finding exactly one result:

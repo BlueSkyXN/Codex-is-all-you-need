@@ -47,6 +47,65 @@ test('passive measurement, focus order, hidden fields and interrupted cleanup', 
   await load(join(__dirname, 'design_next_measure.js'))(page, measure);
 });
 
+test('hit targets: identical boxes can have a dead gap, a working label or a separate link', async t => {
+  const page = await fixture(t, 'empty', '');
+  await page.setContent(`<style>
+    .row { display:flex; align-items:center; gap:16px; width:240px; height:48px }
+    input { width:24px; height:24px; margin:0 }
+    body { height:2000px }
+    </style><textarea onblur="window.blurred=true">draft</textarea>
+    <div class="row"><input id="a" type="checkbox"><label for="a">Alerts</label></div>
+    <label class="row"><input id="b" type="checkbox"><span>Alerts</span><a href="#more">Help</a></label>`);
+  const draft = page.locator('textarea');
+  await draft.focus();
+  const hitTargets = [
+    { target: '#a', gapTo: 'label[for=a]' },
+    { target: '#b', gapTo: 'label span', area: 'label.row' },
+    { target: '#b', area: 'a' },
+  ];
+  const report = await measure(page, { hitTargets });
+  assert.ok(report.hitTargets, 'missing point samples');
+  const [first, second, link] = report.hitTargets;
+  const status = (row, name) => row.points.find(p => p.name === name).status;
+  assert.equal(status(first, 'gap'), 'other');
+  assert.equal(status(first, 'label'), 'target');
+  assert.equal(status(second, 'gap'), 'target');
+  assert.equal(status(second, 'right'), 'target');
+  assert.equal(status(link, 'center'), 'other');
+  assert.deepEqual(await page.evaluate(measure, { hitTargets }), report);
+  assert.deepEqual(await page.evaluate(() => [document.activeElement.tagName, !!window.blurred,
+    window.scrollY, document.querySelectorAll(':checked').length]), ['TEXTAREA', false, 0, 0]);
+});
+
+test('hit targets: expanded icons, clipping, neighbors and unavailable evidence', async t => {
+  const page = await fixture(t, 'empty', '');
+  await page.setContent(`<style>
+    body { margin:40px }
+    button { display:block; position:relative; padding:0; border:0; width:20px; height:20px }
+    button::after { content:""; position:absolute; inset:-12px }
+    section { margin-bottom:40px; width:20px }
+    </style>
+    <section><button id="full"><span>+</span></button></section>
+    <section style="overflow:hidden"><button id="clip"></button></section>
+    <section style="display:flex;width:100px;gap:12px"><button id="back"></button><button id="next"></button></section>
+    <button style="position:absolute;top:1500px" id="off"></button><button hidden style="display:none"></button>`);
+  const hitTargets = ['#full', '#clip', '#back', '#off', 'button', '#missing', '[', '[hidden]']
+    .map(target => ({ target, size: 44 }));
+  const { hitTargets: rows } = await measure(page, { hitTargets });
+  assert.ok(rows, 'missing point samples');
+  const [full, clip, back, off] = rows;
+  assert.equal(full.points.length, 5);
+  assert.ok(full.points.every(p => p.status === 'target'));
+  assert.equal(clip.points.filter(p => p.status === 'other').length, 4);
+  const overlap = back.points.find(p => p.name === 'right');
+  assert.equal(overlap.status, 'other');
+  assert.match(overlap.hit, /#next/);
+  assert.ok(off.points.every(p => p.status === 'outside'));
+  for (const unavailable of rows.slice(4)) assert.ok(unavailable.reason && !unavailable.points);
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  await assert.rejects(measure(page, { hitTargets, interactive: true }), /interactive/);
+});
+
 test('compound units report the actual wrap once per short text block', async t => {
   const page = await fixture(t, 'empty', '');
   await page.setViewportSize({ width: 390, height: 800 });
@@ -77,6 +136,92 @@ test('compound units report the actual wrap once per short text block', async t 
 });
 
 const measuring = 'uxuidesign-review/references/measuring.md';
+
+test('control lab: compare actual gap clicks, validation on blur and both cancellation outcomes', async t => {
+  const page = await fixture(t, 'lab', read(join(skills, 'uxuidesign-review/assets/control-lab.html')));
+  await page.goto(origin + '/lab');
+  const probe = example(measuring, 'hitTargets:');
+  await page.evaluate(() => {
+    window.submits = [];
+    document.addEventListener('submit', e => window.submits.push(e.target.querySelector('input').id));
+  });
+  for (const width of [1024, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.getByRole('button', { name: '重新体验' }).click();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    const { hitTargets } = await probe(page, measure);
+    assert.equal(hitTargets.length, 2);
+    for (const row of hitTargets) {
+      const gap = row.points.find(point => point.name === 'gap');
+      assert.equal(gap.status, row.target === '#whole' ? 'target' : 'other');
+      await page.mouse.click(gap.x, gap.y);
+      const box = page.locator(row.target);
+      assert.equal(await box.isChecked(), row.target === '#whole');
+      await box.press('Space');
+      assert.equal(await box.isChecked(), row.target !== '#whole');
+    }
+    for (const id of ['jump', 'steady']) {
+      const field = page.locator('#' + id);
+      const form = page.locator('form').filter({ has: field });
+      const submit = form.getByRole('button');
+      const feedback = form.locator('output');
+      await form.scrollIntoViewIfNeeded();
+      await field.click();
+      const before = await submit.boundingBox();
+      await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+      await page.mouse.down();
+      const shift = (await submit.boundingBox()).y - before.y;
+      await page.mouse.up();
+      assert.equal(await field.getAttribute('aria-invalid'), 'true');
+      const error = form.locator('.error');
+      assert.ok(await error.isVisible());
+      if (width === 320) {
+        assert.ok(await error.evaluate(el => el.offsetHeight > 2 * parseFloat(getComputedStyle(el).lineHeight)),
+          'the narrow case should exercise a multiline error');
+      }
+      if (id === 'jump') assert.ok(shift > before.height / 2);
+      else assert.equal(shift, 0);
+      assert.match(await feedback.innerText(), id === 'jump' ? /提交 0 次/ : /提交 1 次/);
+      await field.fill('A-02');
+      assert.equal(await field.getAttribute('aria-invalid'), null);
+      assert.ok(!await error.isVisible());
+      await field.press('Enter');
+      assert.match(await feedback.innerText(), /格式正确/);
+    }
+    assert.deepEqual(await page.evaluate(() => window.submits.splice(0)), ['jump', 'steady', 'steady']);
+    for (const panel of await page.locator('#wording .sample').all()) {
+      await panel.getByRole('button').first().click();
+      assert.match(await panel.locator('output').innerText(), /保留/);
+      await panel.getByRole('button', { name: '取消预约' }).click();
+      assert.match(await panel.locator('output').innerText(), /已取消/);
+    }
+    await page.getByRole('button', { name: '重新体验' }).click();
+    assert.equal(await page.locator(':checked, [aria-invalid=true]').count(), 0);
+    assert.equal(await page.locator('#steady').inputValue(), 'A2');
+    assert.equal(await page.getByText('已预约 A-02').count(), 2);
+  }
+});
+
+test('the gallery opens the bundled examples and their sections offline', async t => {
+  const page = await fixture(t, 'index.html', read(join(skills, '../index.html')));
+  await page.goto(origin + '/index.html');
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.locator('summary').click();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  const links = await page.locator('main a').evaluateAll(nodes => nodes.map(node => node.href));
+  assert.ok(links.some(href => href.includes('control-lab.html#validation')));
+  for (const href of links) {
+    const url = new URL(href);
+    assert.equal(url.origin, origin);
+    assert.match(url.pathname, /^\/skills\/uxuidesign-[\w-]+\/assets\/[\w-]+\.html$/);
+    const html = read(join(skills, '..', url.pathname));
+    if (url.hash) {
+      assert.ok(await page.evaluate(([html, id]) =>
+        !!new DOMParser().parseFromString(html, 'text/html').getElementById(id), [html, url.hash.slice(1)]), href);
+    }
+  }
+});
+
 for (const interruption of ['bars', 'sheet']) {
   test('glance screenshot restores styles and closes its page on failure at ' + interruption, async t => {
     const run = example(measuring, 'glance.png');

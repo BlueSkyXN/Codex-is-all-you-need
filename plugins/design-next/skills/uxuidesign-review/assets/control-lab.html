@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>工位预约 · 控件对照 · Design Next</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { --ink: #172c30; --muted: #50656a; --teal: #00685c; --line: #d2dfdf; --paper: #f3f7f6; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  header, main { max-width: 984px; padding-inline: 32px; margin-inline: auto; }
+  header { display: flex; align-items: center; justify-content: space-between; padding-block: 20px; gap: 16px; }
+  a { color: var(--teal); text-underline-offset: 4px; }
+  header a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 650; text-decoration: none; }
+  header a:hover { text-decoration: underline; }
+  button, input { font: inherit; color: inherit; }
+  button, input[type="text"] { min-height: 44px; padding: 8px 14px; border: 1px solid #768c90; border-radius: 7px; background: white; }
+  button, .choice input, .choice label, label.choice { cursor: pointer; }
+  button:hover { background: var(--paper); }
+  :focus-visible { outline: 3px solid #185bc4; outline-offset: 3px; }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font-size: 30px; letter-spacing: 0; }
+  h2 { font-size: 20px; line-height: 1.4; }
+  h3 { font-size: 15px; }
+  p { color: var(--muted); margin-top: 6px; }
+  main { padding-bottom: 64px; }
+  section { border-top: 1px solid var(--line); margin-top: 32px; padding-top: 26px; scroll-margin-top: 16px; }
+  .number { color: var(--teal); margin-right: 12px; font: 600 16px ui-monospace, monospace; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 18px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  .sample { min-width: 0; padding: 22px 28px; }
+  .sample + .sample { border-left: 1px dashed #baccca; }
+  h3 { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
+  .sample + .sample h3 { color: var(--teal); }
+  .choice { display: flex; align-items: center; gap: 20px; min-height: 52px; background: #f0f4f5; padding: 4px 16px; border-radius: 6px; }
+  .choice input { width: 20px; height: 20px; flex: none; accent-color: var(--teal); margin: 0; }
+  .choice:has(:checked) { background: #dff5ee; }
+  output { display: block; color: var(--muted); margin-top: 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .field { display: block; font-weight: 600; }
+  input[type="text"] { display: block; width: 100%; margin-top: 6px; font-size: 16px; }
+  input[aria-invalid="true"] { border-color: #b13327; }
+  .error { color: #a52d23; font-size: 14px; line-height: 1.5; padding-top: 6px; }
+  #jump:not([aria-invalid]) + .error { display: none; }
+  #steady:not([aria-invalid]) + .error { visibility: hidden; }
+  .code { white-space: nowrap; }
+  @media (max-width: 420px) { .error .code { display: block; } }
+  .check { margin-top: 12px; background: var(--teal); color: white; border-color: var(--teal); }
+  .check:hover { background: #004d44; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .cancel { color: #982e21; border-color: #bd776d; }
+  @media (max-width: 680px) {
+    header, main { padding-inline: 16px; }
+    .pair { grid-template-columns: minmax(0, 1fr); }
+    .sample { padding: 18px; }
+    .sample + .sample { border-left: none; border-top: 1px dashed #baccca; }
+    h1 { font-size: 25px; }
+    h2 { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a href="../../../index.html"><span aria-hidden="true">←</span> 全部示例</a>
+  <button id="reset" type="button">重新体验</button>
+</header>
+<main>
+  <h1>工位预约里的三个细节</h1>
+  <p>每组试两次，比较同一个动作的结果。所有操作都只在本页模拟。</p>
+  <section id="target">
+    <h2><span class="number">01</span>点在空白处，能选中吗？</h2>
+    <p>试着点方框、文字和中间的空隙，再点这一行的最右边。也可以用 Tab 移到方框，按空格切换。</p>
+    <div class="pair">
+      <div class="sample">
+        <h3>只关联文字</h3>
+        <div class="choice"><input type="checkbox" id="split"><label for="split">提前十分钟提醒我</label></div>
+      </div>
+      <div class="sample">
+        <h3>整行可选</h3>
+        <label class="choice"><input type="checkbox" id="whole"><span>提前十分钟提醒我</span></label>
+      </div>
+    </div>
+  </section>
+  <section id="validation">
+    <h2><span class="number">02</span>第一次点击去哪了？</h2>
+    <p>先点进工位号，再直接点“检查预约”的中间。留意按钮位置和提交次数。两边都试过后，改成 <span class="code">A-02</span> 再检查。</p>
+    <div class="pair">
+      <form class="sample" novalidate>
+        <h3>报错时插入一行</h3>
+        <label class="field" for="jump">工位号</label>
+        <input type="text" id="jump" value="A2">
+        <div class="error" id="jump-error">请用大写字母、短横线和两位数字，<span class="code">例如 A-02。</span></div>
+        <button type="submit" class="check">检查预约</button>
+        <output>尚未检查</output>
+      </form>
+      <form class="sample" novalidate>
+        <h3>预留报错位置</h3>
+        <label class="field" for="steady">工位号</label>
+        <input type="text" id="steady" value="A2">
+        <div class="error" id="steady-error">请用大写字母、短横线和两位数字，<span class="code">例如 A-02。</span></div>
+        <button type="submit" class="check">检查预约</button>
+        <output>尚未检查</output>
+      </form>
+    </div>
+  </section>
+  <section id="wording">
+    <h2><span class="number">03</span>想保留工位，选哪个？</h2>
+    <p>两组按钮只有文字不同。每次都从已预约的状态开始，点选后查看结果。</p>
+    <div class="pair">
+      <div class="sample">
+        <h3>两个选项都有“取消”</h3>
+        <strong>取消明天上午的工位预约？</strong>
+        <div class="actions"><button>取消</button><button class="cancel">取消预约</button></div>
+        <output>已预约 A-02</output>
+      </div>
+      <div class="sample">
+        <h3>两个选项写明结果</h3>
+        <strong>取消明天上午的工位预约？</strong>
+        <div class="actions"><button>保留预约</button><button class="cancel">取消预约</button></div>
+        <output>已预约 A-02</output>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+  for (const form of document.forms) {
+    const field = form.querySelector('input');
+    const error = form.querySelector('.error');
+    const button = form.querySelector('button');
+    const result = form.querySelector('output');
+    let attempts = 0;
+    let movement;
+    function clearError() {
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-describedby');
+    }
+    function validate() {
+      const valid = /^[A-Z]-\d{2}$/.test(field.value.trim());
+      if (valid) {
+        clearError();
+        movement = '格式正确';
+      } else if (!field.hasAttribute('aria-invalid')) {
+        const before = button.getBoundingClientRect().top;
+        field.setAttribute('aria-invalid', 'true');
+        field.setAttribute('aria-describedby', error.id);
+        const delta = Math.round(button.getBoundingClientRect().top - before);
+        movement = delta ? '按钮下移 ' + delta + ' px' : '按钮位置不变';
+      }
+      result.value = '收到提交 ' + attempts + ' 次 · ' + movement;
+    }
+    field.addEventListener('blur', () => { if (field.value) validate(); });
+    field.addEventListener('input', () => {
+      if (field.hasAttribute('aria-invalid')) validate();
+      else result.value = '等待检查';
+    });
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      attempts++;
+      validate();
+      if (field.hasAttribute('aria-invalid')) field.focus({ preventScroll: true });
+    });
+    form.addEventListener('reset', () => {
+      attempts = 0;
+      clearError();
+    });
+  }
+  for (const panel of document.querySelectorAll('#wording .sample')) {
+    const result = panel.querySelector('output');
+    for (const button of panel.querySelectorAll('button')) {
+      button.addEventListener('click', () => {
+        result.value = button.classList.contains('cancel') ? '已取消 A-02 的预约' : '已保留 A-02 的预约';
+      });
+    }
+  }
+  document.querySelector('#reset').addEventListener('click', () => {
+    for (const box of document.querySelectorAll('[type=checkbox]')) box.checked = false;
+    for (const form of document.forms) form.reset();
+    for (const output of document.querySelectorAll('#wording output')) output.value = output.defaultValue;
+  });
+</script>
+</body>
+</html>

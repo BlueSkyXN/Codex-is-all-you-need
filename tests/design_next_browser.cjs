@@ -77,6 +77,48 @@ test('hit targets: identical boxes can have a dead gap, a working label or a sep
     window.scrollY, document.querySelectorAll(':checked').length]), ['TEXTAREA', false, 0, 0]);
 });
 
+test('hit targets: a native player and a linked image region own their clicks inside a label', async t => {
+  const page = await fixture(t, 'empty', '');
+  await page.setContent(`<!doctype html><style>
+    label { display:flex; align-items:center; justify-content:center; position:relative; width:420px; height:80px }
+    input { position:absolute; left:10px }
+    </style><textarea>draft</textarea>
+    <label for="sound"><input id="sound" type="checkbox" aria-label="Sound">
+      <audio id="player" controls preload="none"></audio>
+    </label>
+    <label for="hints"><input id="hints" type="checkbox" aria-label="Hints">
+      <img id="chart" width="240" height="48" usemap="#regions" alt="Chart"
+        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='48'/%3E">
+      <map name="regions">
+        <area id="guide" shape="rect" coords="0,0,179,48" href="#help" alt="Help">
+        <area id="plain" shape="rect" coords="180,0,240,48" alt="">
+      </map>
+    </label>`);
+  await page.locator('#chart').evaluate(img => img.decode());
+  await page.locator('textarea').focus();
+  await page.evaluate(() => {
+    window.clicks = 0;
+    document.addEventListener('click', () => window.clicks++, true);
+  });
+  const { hitTargets } = await measure(page, { hitTargets: [
+    { target: '#sound', area: 'label[for=sound]' }, { target: '#player' },
+    { target: '#hints', area: 'label[for=hints]' }, { target: '#hints', area: '#chart' },
+  ] });
+  assert.deepEqual(await page.evaluate(() => [document.activeElement.tagName, window.clicks,
+    document.querySelectorAll(':checked').length, location.hash]), ['TEXTAREA', 0, 0, '']);
+  const centers = hitTargets.map(row => row.points.find(p => p.name === 'center'));
+  const plain = hitTargets[3].points.find(p => p.name === 'right');
+  for (const { x, y } of [centers[0], centers[2]]) await page.mouse.click(x, y);
+  assert.equal(await page.locator(':checked').count(), 0);
+  assert.equal(await page.evaluate(() => location.hash), '#help');
+  await page.mouse.click(plain.x, plain.y);
+  assert.equal(await page.isChecked('#hints'), true);
+  assert.deepEqual([...centers, plain].map(p => [p.status, p.hit]), [
+    ['other', 'audio#player'], ['target', 'audio#player'],
+    ['other', 'area#guide'], ['other', 'area#guide'], ['target', 'label'],
+  ]);
+});
+
 test('hit targets: expanded icons, clipping, neighbors and unavailable evidence', async t => {
   const page = await fixture(t, 'empty', '');
   await page.setContent(`<style>

@@ -3,8 +3,8 @@ name: uxuidesign-explore
 description: "给一个页面或组件做两到三个结构不同、能点的方案，写清各自适合什么、代价是什么，用户选定后再落地并清理。只在用户输入 $design-next:uxuidesign-explore 或 /design-next:uxuidesign-explore 时使用。"
 disable-model-invocation: true
 metadata:
-  version: "0.3"
-  updated: "2026-12-29"
+  version: "0.4"
+  updated: "2027-01-01"
 ---
 
 # 定方向和出方案
@@ -20,6 +20,7 @@ metadata:
 ## 2. 看清地基
 
 - 样式系统、组件库、变量、已有的 `DESIGN.md`。方案要像明天就能上线的样子，所以用项目自己的变量和组件。
+- 按[设计判断](../uxuidesign-review/references/design-judgment.md)第 5 节核对相关的产品决定。各方案都要满足仍然适用的约定。用户要重新讨论其中一项时，明确这次可以改变什么。
 - 真实数据的样子：常见多少条，最长多长，会不会为空。
 - 这一页旁边是什么，多宽，深色还是浅色。
 
@@ -73,4 +74,4 @@ metadata:
 
 用户决定保留现状时，只清理本次的临时产物。选定新方案后，按项目约定在正式位置实现，按 [状态模式](../uxuidesign-states/references/state-patterns.md) 补齐各种状态，再对照 [评审标准](../uxuidesign-review/references/criteria.md) 查一遍。然后删掉本次创建的其他方案、切换器和临时页面，搜索方案名和地址参数，确认没有残留。
 
-按项目约定把选定的理由和放弃的方向写进 `DESIGN.md` 或已有的决策记录。
+选定后说明取舍。获准记录时，视觉规则写入项目设计规范，操作和流程的决定按[产品决定的记录方法](../uxuidesign-system/references/product-decisions.md)写在相关说明里。只选定这一页的方案，就保留这个范围。

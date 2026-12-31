@@ -3,8 +3,8 @@ name: uxuidesign-polish
 description: "把点名的界面一轮轮改好：先查清前几遍为什么没改好，对照同类成品找差距，从信息主次到动效逐层修改，每轮截图复查。只在用户输入 $design-next:uxuidesign-polish 或 /design-next:uxuidesign-polish 时使用，顺手改个样式不用。"
 disable-model-invocation: true
 metadata:
-  version: "0.4"
-  updated: "2026-12-29"
+  version: "0.5"
+  updated: "2027-01-01"
 ---
 
 # 界面打磨
@@ -57,7 +57,7 @@ metadata:
 
 每一层的细则在检查顺序里有链接，页面骨架见 [数据和管理类](../uxuidesign-review/references/page-types.md)、[流程和内容类](../uxuidesign-review/references/page-types-flow.md)，图表精修见 [charts.md](../uxuidesign-review/references/charts.md)，模板感重时看 [ai-tells.md](../uxuidesign-review/references/ai-tells.md)，动效取值见 [values.md](../uxuidesign-motion/references/values.md)。几份资料说法不一时按 [conflicts.md](../uxuidesign-review/references/conflicts.md) 取舍，不临时各取一半。
 
-改样式前先分清偏差属于哪一种，修在对应的地方：缺一个变量，加变量；某处自己写了一份，换成公共组件；和同类页面做法不一样，跟同类页面对齐；只是这一处没做完，就地补完。
+改样式前先分清偏差属于哪一种。缺变量时补变量，重复实现时复用公共组件，只差局部细节时就地补完。和同类页面不同的地方，按[设计判断](../uxuidesign-review/references/design-judgment.md)第 5 节核对后再决定是否统一，保留有依据的例外。
 
 ## 4. 每轮都复查
 

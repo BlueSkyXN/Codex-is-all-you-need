@@ -15,6 +15,20 @@ Choose the smallest check that addresses the risk. Use existing fixtures or an i
 | Several outputs are valid | **Metamorphic test.** Change one input with a known effect. If a filter allows any order, shuffling the input must preserve the matching IDs. Removing one unique match should remove only that ID. |
 | A retry duplicates work | **Stateful test.** For an operation that promises idempotency, retry the same request after a lost response. Compare the resulting records and side effects with a single success. |
 
+## Changing tests
+
+Identify a mistake the test should catch. Reuse an existing test that catches it, or extend the closest one if it lacks an input or assertion. A separate test makes sense for a distinct behavior, platform or integration boundary.
+
+Before removing or combining checks, identify the surviving assertion for each behavior still required. In the order example, `stock == 3` implies `stock >= 0` for the same reading. Checking for three again after reopening the store also tests persistence.
+
+If the overlap is uncertain, [try the retained test](#check-the-test) against the regression. Keep the original check if you cannot establish that the remaining tests catch it.
+
+## Choosing what to run
+
+Start with the changed tests and the behaviors affected by the diff. Follow callers and shared inputs, including fixtures and configuration. Trace deleted paths and both sides of renames. Imports alone can miss a browser test that reads an example directly from Markdown.
+
+For a focused run, briefly explain why the selected checks cover the affected paths. If dependencies are unclear, widen to the containing suite or, when necessary, the full suite. Keep every check required for the current stage. If permissions or the environment prevent a needed check, report the gap.
+
 ## Check the test
 
 If the check's ability to detect the mistake is uncertain, try it against a known failure and a valid alternative. Reuse the original failing case or introduce one deliberate error in a disposable fixture.

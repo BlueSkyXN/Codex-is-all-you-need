@@ -10,15 +10,13 @@ once, batched; the rest are investigated.
 
 ## 2. Build a signal
 
-Get a fast, repeatable signal that shows the bug: a failing test, a script, a
-command, or a log line. Prefer the tightest loop available. When the bug does
-not reproduce:
+Look for a test that already reproduces the failure. If needed, [extend or add a case](../../sdlc-implement/references/verification.md#changing-tests). A script, command, or log line can also give a fast, repeatable signal.
 
-- vary the conditions the report names: data, configuration, version, load,
-  and concurrency;
-- collect evidence: logs, stack traces, versions, and recent changes;
-- bound the effort, then state what is known, what is suspected, and how
-  confident you are. Do not substitute an unrelated failing test.
+If you cannot reproduce the bug, try the following steps.
+
+- Vary the data, configuration, version, load, or concurrency conditions in the report.
+- Check logs, stack traces, versions, and recent changes.
+- Bound the effort, then state what is known, what is suspected, and how confident you are. Do not substitute an unrelated failing test.
 
 ## 3. Localize
 
@@ -40,10 +38,9 @@ follow-up.
 
 ## 5. Verify
 
-Re-run the signal and confirm it passes; keep it as a regression test when it
-can be automated. Run the nearby tests. When the fix covered several copies,
-check each copy that still stands with its own regression input; after a
-merge, check the shared rule and each entry point whose call path changed.
+Re-run the signal and the nearby tests. When the case can be automated, keep a regression test that fails before the fix and passes after it. The test that reproduced the defect can serve this purpose.
+
+When the fix covered several copies, check each remaining copy with its own regression input. After a merge, check the shared rule and each entry point whose call path changed.
 Confirm that the scenario in the original report is resolved, not only the
 reduced case.
 

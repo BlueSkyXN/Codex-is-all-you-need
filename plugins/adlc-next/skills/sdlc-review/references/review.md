@@ -14,6 +14,8 @@ requirements are defined in
   behavior.
 - **Evidence:** test output, CI results, logs, and screenshots.
 
+For a follow-up review, revisit open findings and trace what changed since the reviewed revision. [Reuse evidence that still applies](../../sdlc-solve/references/conventions.md#change-procedure). If the earlier scope is unclear, review the requested range in full.
+
 ## Order of review
 
 Spend effort in proportion to risk:
@@ -40,6 +42,8 @@ Spend effort in proportion to risk:
 4. **Evidence.** Were the claimed checks run, do they test the claim, and what
    was simulated versus exercised on the real path?
    If a plausible failure would produce the same evidence, [identify a case that distinguishes the outcomes](../../sdlc-implement/references/verification.md). For example, a write can succeed in memory alone. To assess persistence, look for a fresh read after reopening the store.
+   When tests change, [compare what they catch](../../sdlc-implement/references/verification.md#changing-tests). For a gap, show which mistake could pass. For a duplicate, cite the existing check that catches it under the same conditions.
+   For a partial run, [trace the impact of the change](../../sdlc-implement/references/verification.md#choosing-what-to-run) and name any affected checks missing from the results.
 5. **Scope.** Unrelated changes and unnecessary abstraction. Name a concrete
    smaller alternative for each finding; repository-required tests, mirrors,
    migrations, and version updates are constraints, not overhead.

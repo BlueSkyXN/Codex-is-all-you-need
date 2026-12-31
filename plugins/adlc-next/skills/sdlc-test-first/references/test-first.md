@@ -14,9 +14,7 @@ For one observable behavior at a time:
 
 1. **Pick the slice.** The next behavior a user or caller can observe,
    smallest first. One behavior per cycle.
-2. **Red.** Write a test through the public interface that expresses the
-   behavior. Run it and confirm it fails for the right reason: the assertion
-   fails, not an import error, a typo, or a missing fixture.
+2. **Red.** [Reuse, extend, or add a test](../../sdlc-implement/references/verification.md#changing-tests) through the public interface. Run it before editing the implementation and confirm the assertion fails because the behavior is missing or wrong. An import error, typo, or missing fixture does not count.
 3. **Green.** Write the minimum code that makes it pass. Run it with the
    nearby tests.
 4. **Refactor.** Improve names and structure while every test stays green, and

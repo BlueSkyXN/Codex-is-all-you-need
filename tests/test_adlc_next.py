@@ -122,10 +122,10 @@ class AdlcNextSkillSurfaceTest(unittest.TestCase):
             surface.check_skill_references(skill_dir, errors)
         self.assertEqual(errors, [])
 
-    def test_implementation_and_review_share_verification_guidance(self) -> None:
+    def test_methods_share_verification_guidance(self) -> None:
         """Solve reads the methods directly, so links on the entry points alone would miss it."""
         verification = SKILLS / "sdlc-implement" / "references" / "verification.md"
-        for name in ("implement", "review"):
+        for name in ("implement", "test-first", "bugfix", "review"):
             with self.subTest(method=name):
                 method = SKILLS / f"sdlc-{name}" / "references" / f"{name}.md"
                 links = surface.MARKDOWN_LINK_RE.findall(method.read_text(encoding="utf-8"))

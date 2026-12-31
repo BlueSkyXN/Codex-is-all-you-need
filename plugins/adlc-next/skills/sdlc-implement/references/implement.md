@@ -36,10 +36,11 @@ Authorization, task-file, and reporting rules are in
 | New or changed behavior with a stable automated check | [The test-first method](../../sdlc-test-first/references/test-first.md) |
 | Bug fix | [The bug-fix method](../../sdlc-bugfix/references/bugfix.md) |
 | Behavior-preserving refactor | Existing tests, plus focused additions where coverage is thin; when code moves between modules or packages, the move steps in [the codebase structure method](../../ads-architecture/references/structure.md#move-code-safely) |
+| Adding, consolidating, or removing tests | [Compare the failures each test can detect](verification.md#changing-tests) before changing the suite. |
 | Configuration, generated content, or documentation | Validate with the tool that consumes it: parser, generator, build, or link check |
 | Exploratory experiment | State the question and how the result will be judged before running it |
 
-For a critical behavior, ask what plausible mistake could still pass. If the checks leave that risk open, or the check itself is the deliverable, [choose a case that exposes the mistake](verification.md). Reuse a regression test that already fails for that reason.
+For a critical behavior, ask what plausible mistake could still pass. If the checks leave that risk open, or the check itself is the deliverable, [choose a case that exposes the mistake](verification.md).
 
 ## When the plan meets reality
 
@@ -51,8 +52,7 @@ For a critical behavior, ask what plausible mistake could still pass. If the che
 
 ## Self-check
 
-1. Run the project's checks for the changed area, then the broader checks the
-   project expects, such as lint, type check, and build.
+1. [Choose checks from the actual diff](verification.md#choosing-what-to-run). Run the affected checks first, then the broader checks the project requires for this stage, such as lint, type checking, and build.
 2. Read your own diff: scope limited to the task, no debug leftovers, no
    secrets, no unrelated files.
 3. Fix failures caused by your change now. For a failure that may predate it,

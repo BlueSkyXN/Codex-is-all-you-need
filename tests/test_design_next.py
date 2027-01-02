@@ -129,13 +129,23 @@ class DesignNextPackageTest(unittest.TestCase):
         for name in EXPECTED_SKILLS:
             self.assertIn(f"`{name}`", readme)
         for path in package_files():
-            # Scan screenshot metadata too, without treating PNG data as UTF-8.
             content = path.read_bytes()
             self.assertIsNone(LOCAL_PATH.search(content), path)
-            if path.suffix == ".png":
-                self.assertTrue(content.startswith(b"\x89PNG\r\n\x1a\n"), path)
-            else:
-                content.decode("utf-8")
+            content.decode("utf-8")
+
+    def test_previews_stay_outside_plugin(self) -> None:
+        bundled = [p.relative_to(PLUGIN) for p in package_files() if p.suffix.lower() == ".png"]
+        self.assertEqual(bundled, [], "Keep screenshots under examples/design-next/")
+
+        guide = ROOT / "examples" / "design-next" / "README.md"
+        for target in links(guide):
+            with self.subTest(target=target.name):
+                self.assertTrue(target.is_file(), target)
+                if target.suffix.lower() == ".png":
+                    self.assertTrue(target.is_relative_to(guide.parent), target)
+                    content = target.read_bytes()
+                    self.assertTrue(content.startswith(b"\x89PNG\r\n\x1a\n"), target)
+                    self.assertIsNone(LOCAL_PATH.search(content), target)
 
 
 if __name__ == "__main__":

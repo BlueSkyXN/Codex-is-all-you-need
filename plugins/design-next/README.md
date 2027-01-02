@@ -5,35 +5,6 @@ interfaces: dashboards, admin panels, tools, settings, and web apps. Its skills
 look at the rendered page first, back judgments with measured values, and fix
 structure before surface. Skill text is written in Chinese.
 
-## Which print job needs a call first?
-
-Both screens use the same six jobs. The revised layout highlights the first job due that still needs approval, along with its deadline and owner. That costs some room for rows. Try the [print desk](skills/uxuidesign-build/assets/print-desk.html) offline, switch between 原稿 and 定稿, then open 设计拆解 to see the [values behind the layout](skills/uxuidesign-build/references/print-desk.md).
-
-| Original layout | Revised layout |
-|---|---|
-| ![Four equally sized panels above the job list](previews/print-before.png) | ![The Tide cover proof, due at 15:30, stands out beside the daily figures](previews/print-after.png) |
-
-## What happened on June 6?
-
-The [delivery dashboard](skills/uxuidesign-polish/assets/polish-lab.html) has no report for June 6. Select that day and switch between 误导图 and 精修图. The first chart averages nearby days and shows a false alarm above the 4% threshold. The second leaves a gap.
-
-| Misleading average | Daily readings |
-|---|---|
-| ![An invented 4.2% delay rate for June 6](previews/delivery-wrong.png) | ![A gap on June 6, distinct from the zero on June 4](previews/delivery-clean.png) |
-
-## Build a dashboard with your own data
-
-Open the [repair board](skills/uxuidesign-build/assets/repair-board.html) with [dashboard.css](skills/uxuidesign-build/assets/dashboard.css) and [mini-charts.js](skills/uxuidesign-build/assets/mini-charts.js) beside it. Switching shops changes the whole dashboard. Searching or filtering for overdue jobs changes only the board. Try a different accent color and check which warnings stay the same.
-
-The [component guide](skills/uxuidesign-build/references/dashboard-kit.md) includes a standalone metric and shows how to use the layout with an existing design system. The stylesheet stays inside `.dn-dash`. Keep the license notice when adapting it.
-
-<details>
-<summary>Preview the three shops together</summary>
-
-![Repair jobs in three stages. The return count is missing on June 14 and zero on June 15.](previews/repair-board.png)
-
-</details>
-
 ## Skills
 
 | Skill | Use it to | Changes code | Ends when |
@@ -93,8 +64,8 @@ Open the [example gallery](index.html) from a local copy of the plugin. Pick a q
 - [A finished list page](skills/uxuidesign-build/assets/list-page.html): filters,
   selection across pages, a dialog with validation and saving, and loading,
   empty, and failed states you can switch to.
-- [Print desk](skills/uxuidesign-build/assets/print-desk.html): filter by 待确认 and open each job. Turn off 提供日报 to remove the historical series. Today's totals still come from all six jobs.
-- [Repair board](skills/uxuidesign-build/assets/repair-board.html): compare 全部门店 with 江湾店 for June 14, then select 西桥店 to see how the page handles a day without jobs. The two local support files are listed [above](#build-a-dashboard-with-your-own-data).
+- In the [print desk](skills/uxuidesign-build/assets/print-desk.html), filter by 待确认 and open each job. Turn off 提供日报 to remove the historical series. Today's totals still come from all six jobs. See the [layout notes](skills/uxuidesign-build/references/print-desk.md) for the tradeoffs.
+- Open the [repair board](skills/uxuidesign-build/assets/repair-board.html) with [dashboard.css](skills/uxuidesign-build/assets/dashboard.css) and [mini-charts.js](skills/uxuidesign-build/assets/mini-charts.js) beside it. Compare 全部门店 with 江湾店 for June 14, then select 西桥店 to see a day without jobs. The [component guide](skills/uxuidesign-build/references/dashboard-kit.md) shows how to adapt a metric to your own theme. Keep the license notice when adapting the stylesheet.
 - [Style specimens](skills/uxuidesign-explore/assets/styles.html): one page drawn
   in eight styles, switched with the arrow keys.
 - [Shift handover](skills/uxuidesign-explore/assets/task-views.html) shows the same inspection reports by time and by workshop. In each view, find who reported the latest severe issue and which workshop has the most severe issues. Compare what you have to open or count.
@@ -170,7 +141,6 @@ plugins/design-next/
 ├── .codex-plugin/plugin.json
 ├── .claude-plugin/plugin.json
 ├── README.md, index.html, PROMPTS.md, THIRD_PARTY_NOTICES.md
-├── previews/
 ├── LICENSES/
 └── skills/
     ├── uxuidesign-build/      SKILL.md, references/, assets/list-page.html, assets/print-desk.html
@@ -234,8 +204,8 @@ node --test tests/design_next_browser.cjs
   written.
 - For the motion lab, [replay the four comparisons](../../tests/design_next_scenarios.md#动效对照页) at desktop and phone widths. Include a reversed seek and a change to the system motion preference.
 - For dashboard polish, [compare the graph with the daily records](../../tests/design_next_scenarios.md#看板精修对照) and check how the same task goes on a different dataset.
-- For the print desk, run the [record checks](skills/uxuidesign-review/references/measuring.md#按记录核对改版前后的值) in both layouts. Use the [venue exercise](../../tests/design_next_scenarios.md#场馆结算) for a separate task. To refresh the previews, capture both unfiltered print layouts at 1218 × 940 with reports enabled. Capture the delivery chart at a viewport width of 1050 with June 6 selected in the default East dataset.
-- For the repair board, open the three files together offline and check the [shop and search scopes](skills/uxuidesign-build/references/dashboard-kit.md#换数据再看一次). The preview uses the initial view at 1312 × 940.
+- For the print desk, run the [record checks](skills/uxuidesign-review/references/measuring.md#按记录核对改版前后的值) in both layouts. Use the [venue exercise](../../tests/design_next_scenarios.md#场馆结算) for a separate task.
+- For the repair board, open the three files together offline and check the [shop and search scopes](skills/uxuidesign-build/references/dashboard-kit.md#换数据再看一次).
 - For behavior checks in a repository checkout, run the [manual scenarios](../../tests/design_next_scenarios.md) in isolated copies. Use host records to check skill selection. The [bookmobile exercise](../../tests/design_next_scenarios.md#流动图书馆) compares decisions with and without the skill on the same interface.
 
 ## Status

@@ -3,8 +3,8 @@ name: uxuidesign-system
 description: "把视觉规范整理成 DESIGN.md，记录已确认的产品设计决定，把零散样式合并到公共组件和变量，加深色模式或换品牌色。只在用户输入 $design-next:uxuidesign-system 或 /design-next:uxuidesign-system 时使用。"
 disable-model-invocation: true
 metadata:
-  version: "0.3"
-  updated: "2026-12-31"
+  version: "0.4"
+  updated: "2027-01-02"
 ---
 
 # 设计规范整理和收敛
@@ -50,6 +50,8 @@ metadata:
 - 缺一种颜色角色、圆角或间距时，默认值取自 [评审标准](../uxuidesign-review/references/criteria.md)，并标为推断。
 
 用户想直观确认时，按 [references/showcase.md](references/showcase.md) 做一页展示：颜色配对和对比度、文字、间距、组件的各种状态，加一个真实画面。
+
+从成品提取规则时，挑一处能说明取舍的画面，沿着“变量 → 组件 → 页面任务”写清取值怎样影响判断。用第二个任务核实哪些能推广，只有一例时就限定在原页面。例如[印务台](../uxuidesign-build/references/print-desk.md)突出待确认工单，[维修看板](../uxuidesign-build/references/dashboard-kit.md)把待办分列。两者都把局部筛选放在明细旁，选哪一笔优先处理则要看各自的业务决定。
 
 需要让 Agent 每次改界面都读到时，在项目的 `AGENTS.md` 或 `CLAUDE.md` 里加一行指向它；修改指令文件前先告诉用户。
 

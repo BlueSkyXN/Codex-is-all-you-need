@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>生产交接 · 折页印务 · Design Next</title>
+<style>
+  :root {
+    --pine-900: #103d36;
+    --pine-700: #106451;
+    --pine-100: #e0f1ea;
+    --paper: #f5f6f2;
+    --ink: #192d2a;
+    --slate: #52645f;
+    --color-bg-page: var(--paper);
+    --color-bg-surface: white;
+    --color-text-primary: var(--ink);
+    --color-text-secondary: var(--slate);
+    --color-border: #dce2dd;
+    --color-accent-solid: var(--pine-700);
+    --color-accent-subtle: var(--pine-100);
+    --color-bg-priority: var(--pine-900);
+    --color-wait-text: #91420e;
+    --color-wait-subtle: #ffead4;
+    --color-focus: #375cdd;
+    --space-tight: 4px;
+    --space-group: 12px;
+    --space-section: 24px;
+    --radius-panel: 14px;
+    --radius-control: 7px;
+    --type-key: 32px;
+    --type-label: 13px;
+    --type-body: 14px;
+  }
+  * { box-sizing: border-box }
+  [hidden] { display: none !important }
+  body {
+    margin: 0; background: var(--color-bg-page); color: var(--color-text-primary);
+    font: var(--type-body)/1.5 "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  h1, h2, p, dl, dd, ul { margin: 0 }
+  h1, h2 { line-height: 1.3; font-weight: 600 }
+  button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; border-radius: var(--radius-control) }
+  :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px }
+  .wrap { width: min(1120px, 92%); margin: auto }
+  .row { display: flex; align-items: center; gap: var(--space-group); flex-wrap: wrap }
+  .between { justify-content: space-between }
+  dt, .stamp { color: var(--color-text-secondary); font-size: var(--type-label) }
+  header { border-bottom: 1px solid var(--color-border); background: var(--color-bg-surface) }
+  header .wrap { padding-block: 15px }
+  .brand { gap: 9px; font-size: 18px; font-weight: 600; letter-spacing: .04em }
+  .brand svg { color: var(--color-accent-solid) }
+  h1 { font-size: 18px; border-left: 1px solid var(--color-border); margin-left: 6px; padding-left: 18px }
+  .stamp { gap: 6px; margin-left: 6px }
+  .source { min-height: 36px; gap: 6px; font-size: var(--type-label); cursor: pointer }
+  .source input { margin: 0; width: 16px; height: 16px; accent-color: var(--color-accent-solid) }
+  .switch { padding: 3px; gap: 2px; border-radius: 9px; background: var(--color-bg-page) }
+  .switch button, .outline { font-size: var(--type-label); min-height: 32px; padding: 4px 14px; font-weight: 600 }
+  .switch button { color: var(--color-text-secondary) }
+  .switch button[aria-pressed=true] { background: var(--color-bg-surface); color: var(--color-text-primary); box-shadow: 0 1px 4px #12352c30 }
+  .outline { min-height: 38px; border: 1px solid #889692; gap: 7px }
+  .outline:hover, .switch button:hover { background: var(--color-accent-subtle) }
+  main { padding-block: 28px }
+  .overview { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; margin-bottom: var(--space-section) }
+  .panel { background: var(--color-bg-surface); border: 1px solid var(--color-border); border-radius: var(--radius-panel) }
+  .priority {
+    position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column;
+    align-items: start; justify-content: center; padding: 28px; color: white; background: var(--color-bg-priority); border: 0;
+  }
+  .priority h2 { font-size: var(--type-label); font-weight: 400; color: #ffe3ac; gap: 7px }
+  .priority h2::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor }
+  #subject { font-size: var(--type-key); font-weight: 600; line-height: 1.25; margin: 14px 0 6px; overflow-wrap: anywhere }
+  #reason { color: #dcf0e8 }
+  #reason span { display: inline-block }
+  .priority button { min-height: 36px; font-size: var(--type-label); margin-top: 22px; padding: 6px 14px; background: white; color: var(--color-bg-priority); font-weight: 600 }
+  .priority button:hover { background: var(--color-accent-subtle) }
+  .priority button:focus-visible { outline-color: #ffdb93 }
+  .proof { position: absolute; right: 1%; width: 42%; height: 96%; top: 2%; z-index: -1 }
+  .priority > :not(svg) { max-width: 57% }
+  .stats { display: grid; grid-template-columns: .9fr 1.1fr; padding: 22px var(--space-section) 16px }
+  .metric + .metric { padding-left: var(--space-section); border-left: 1px solid var(--color-border) }
+  .metric dd { display: flex; gap: 7px; align-items: baseline; flex-wrap: wrap; margin-top: var(--space-tight) }
+  .metric strong { font-size: var(--type-key); line-height: 1.15; letter-spacing: -.03em }
+  .metric dd span { font-size: var(--type-label); color: var(--color-text-secondary) }
+  .series { grid-column: 1/-1; border-top: 1px solid var(--color-border); margin-top: 16px; padding-top: 12px }
+  .series dt { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap }
+  .series dt b { color: var(--color-text-primary); font-weight: 600 }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--space-tight); list-style: none; padding: 0; margin-top: 8px }
+  .days li { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; font-size: 12px }
+  .days time { order: 2; width: 100%; text-align: center; border-top: 1px solid var(--color-border); color: var(--color-text-secondary); padding-top: var(--space-tight) }
+  .days span { font-weight: 600; margin-bottom: 2px }
+  .days i { width: min(28px, 68%); border-radius: 3px 3px 0 0; background: var(--color-accent-solid) }
+  .days .gap { color: var(--color-wait-text) }
+  #absent { margin-top: var(--space-group); color: var(--color-text-secondary) }
+  .orders { padding-inline: var(--space-section) }
+  .tools { padding-block: 18px }
+  .tools h2 { font-size: 19px }
+  .tools h2 span { color: var(--color-text-secondary); font-size: var(--type-label); font-weight: 400; margin-left: 10px }
+  .filters { gap: var(--space-tight) }
+  .filters button { padding: 6px 12px; min-height: 32px; font-size: var(--type-label); color: var(--color-text-secondary) }
+  .filters button:hover, .order:hover { background: var(--color-bg-page) }
+  .filters button[aria-pressed=true] { color: var(--color-accent-solid); background: var(--color-accent-subtle); font-weight: 600 }
+  .order, .columns { display: grid; grid-template-columns: minmax(175px, 1.6fr) 1fr 1fr .8fr 1fr .9fr; gap: 14px; align-items: center; padding: 10px 12px }
+  .columns { background: var(--color-bg-page); border-radius: var(--radius-control); font-size: 12px; color: var(--color-text-secondary) }
+  .order { border-bottom: 1px solid var(--color-border) }
+  .order:last-child { border: 0 }
+  .job { text-align: left; display: flex; align-items: center; gap: var(--space-group); min-height: 44px; font-weight: 600 }
+  .job:hover .name { text-decoration: underline; text-underline-offset: 3px }
+  .job small { display: block; font-weight: 400; font-size: 12px; color: var(--color-text-secondary); margin-top: 2px }
+  .thumb { width: 30px; height: 40px; flex: none; border-radius: 1px 3px 3px 1px; box-shadow: 0 1px 2px #143c3526 }
+  .tag { font-size: var(--type-label); padding: 3px 8px; color: var(--color-text-secondary); border-radius: 5px; background: #edf0ef; display: inline-block }
+  .tag.wait { background: var(--color-wait-subtle); color: var(--color-wait-text) }
+  .tag.active { background: var(--color-accent-subtle); color: var(--color-accent-solid) }
+  .money { text-align: right }
+  .order .money { font-weight: 600 }
+  #jobs { list-style: none; padding: 0 }
+  #empty { padding: 16px 0; color: var(--color-text-secondary) }
+  .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .completion { display: flex; gap: 3px; margin-top: 9px; width: 80% }
+  .completion i { flex: 1; height: 5px; background: var(--color-border); border-radius: 2px }
+  .completion .done { background: var(--color-accent-solid) }
+  .note { margin-top: 14px; text-align: right; color: var(--color-text-secondary); font-size: 12px }
+  dialog { width: min(460px, 92vw); border: 1px solid var(--color-border); border-radius: var(--radius-panel); padding: var(--space-section); color: inherit }
+  dialog::backdrop { background: #122b2966 }
+  dialog h2 { font-size: 20px }
+  dialog dl { margin-top: 18px }
+  dialog dl > div { display: grid; grid-template-columns: 100px 1fr; gap: var(--space-group); padding: 10px 0; border-top: 1px solid var(--color-border) }
+  dialog p { margin-top: 12px }
+  dialog code { color: var(--color-accent-solid); overflow-wrap: anywhere }
+  /* 原稿把交接任务和三项统计排成等重的四栏，保留相同数据和操作。 */
+  .before .overview { grid-template-columns: 1fr 1fr 1fr 1.45fr; gap: 12px }
+  .before .stats { display: contents }
+  .before .metric, .before .series, .before .priority {
+    padding: 18px; margin: 0; background: white; border: 1px solid var(--color-border);
+    color: var(--color-text-primary); border-radius: var(--radius-control); grid-column: auto; justify-content: start;
+  }
+  .before .priority > :not(svg) { max-width: none }
+  .before .priority h2, .before #reason { color: var(--color-text-secondary) }
+  .before .priority h2::before, .before .completion, .before .proof, .before .thumb, .before .days i { display: none }
+  .before .metric strong, .before #subject { font-size: 21px; margin: 6px 0 }
+  .before .priority button { color: var(--color-accent-solid); margin-top: 8px; padding: 0; text-decoration: underline }
+  .before .priority button:focus-visible { outline-color: var(--color-focus) }
+  .before .days { grid-template-columns: repeat(4, 1fr); row-gap: 8px }
+  .before .days time { order: 0; border: 0 }
+  .before .tag { background: none; color: inherit; padding: 0 }
+  .before .order, .before .columns { grid-template-columns: repeat(6, 1fr) }
+  @media (max-width: 1020px) {
+    .overview { grid-template-columns: 1fr 1fr; gap: 12px }
+    .before .overview { grid-template-columns: repeat(2, 1fr) }
+    .priority { padding: 20px }
+    .priority > :not(svg) { max-width: 64% }
+    .proof { width: 36% }
+    .stats { padding: 18px }
+    .order, .columns { gap: 8px; padding-inline: 6px }
+  }
+  @media (max-width: 820px) {
+    .overview { grid-template-columns: 1fr }
+    .order, .before .order { grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 16px 0 }
+    .columns { display: none }
+    .order > :not(.money) .field-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; display: block; color: var(--color-text-secondary); font-size: 12px; margin-bottom: 2px }
+    .order .money { grid-column: 2; grid-row: 1; justify-self: end }
+    .job { grid-column: 1/-1; width: calc(100% - 84px); grid-row: 1; overflow-wrap: anywhere }
+    .order .money::before { content: "¥" }
+    .orders { padding-inline: 16px }
+    .switch button, .outline, .priority button, .filters button, .source { min-height: 44px }
+  }
+  @media (max-width: 560px) {
+    :root { --type-key: 26px; --space-section: 16px }
+    .before .overview { grid-template-columns: 1fr }
+    header .wrap { padding-block: 12px }
+    .stamp { width: 100%; margin-left: 0 }
+    .options { gap: 8px }
+    .switch button, #inspect { padding-inline: 9px }
+    .priority { padding: 18px }
+    .priority button { margin-top: 16px }
+    .stats { padding: 16px 12px }
+    .metric + .metric { padding-left: 12px }
+    .filters { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr) }
+    .filters button { padding-inline: 0 }
+    .tools { gap: 8px; padding-bottom: 12px }
+    main { padding-top: 16px }
+    .before .metric, .before .priority, .before .series { padding: 14px }
+  }
+</style>
+<body>
+<!-- 印刷品缩样只作识别辅助，工单名称和编号始终可读。 -->
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <symbol id="tide" viewBox="0 0 120 160">
+      <rect width="120" height="160" fill="#9bdad8"/>
+      <circle cx="79" cy="75" r="28" fill="#ffcb72"/>
+      <path fill="#258a8c" d="M0 63Q31 70 63 94T120 91V160H0Z"/>
+      <path fill="#195163" d="M0 99Q28 115 66 96T120 82V160H0Z"/>
+      <path fill="#0e3644" d="M0 127Q31 109 72 120T120 114V160H0Z"/>
+      <path fill="none" stroke="#c0e4c6" stroke-width=".8" d="M0 124Q31 106 72 117T120 111 M0 120Q31 102 72 113T120 107 M0 116Q31 98 72 109T120 103"/>
+      <g font-family="Georgia, serif" fill="#103d42">
+        <text x="11" y="32" font-size="28" letter-spacing="2">TIDE</text>
+        <text x="13" y="45" font-size="6.5" letter-spacing="3">潮汐图鉴</text>
+      </g>
+      <path d="M13 141H40M13 145H29M94 143H109" stroke="#e1efe1" stroke-width="1.5"/>
+      <path d="M4 0V160" stroke="#123841" stroke-opacity=".25" stroke-width="2"/>
+    </symbol>
+    <symbol id="garden" viewBox="0 0 120 160">
+      <rect width="120" height="160" fill="#e1e7bb"/>
+      <path fill="#51744b" d="M18 160V68Q72 66 72 119V160M76 100V74Q76 45 112 45V76Q112 100 76 100"/>
+      <path stroke="#374e37" stroke-width="7" d="M15 19H82M15 34H48"/>
+    </symbol>
+    <symbol id="sound" viewBox="0 0 120 160">
+      <rect width="120" height="160" fill="#f0956b"/>
+      <circle cx="60" cy="85" r="49" fill="#4d2a2a"/><circle cx="60" cy="85" r="18" fill="#fff1de"/>
+      <path stroke="#4d2a2a" stroke-width="6" d="M12 16H107"/>
+    </symbol>
+    <symbol id="fold" viewBox="0 0 120 160">
+      <rect width="120" height="160" fill="#c5c2ef"/>
+      <path fill="#504c9c" d="M0 80 57 20V80L120 20V80L57 140V80L0 140Z"/>
+    </symbol>
+    <symbol id="light" viewBox="0 0 120 160">
+      <rect width="120" height="160" fill="#f4dd97"/>
+      <path d="M0 160 100 44V160M0 108 73 34H0" fill="#ad5924"/><circle cx="88" cy="32" r="15" fill="#fff4d4"/>
+    </symbol>
+    <symbol id="city" viewBox="0 0 120 160">
+      <rect width="120" height="160" fill="#a4bdde"/>
+      <path d="M10 160V55H44V160M53 160V21H106V160" fill="#384969"/><path stroke="#eaeeef" stroke-width="5" d="M64 42H96M64 57H96M64 72H96"/>
+    </symbol>
+  </defs>
+</svg>
+<header>
+  <div class="wrap row between">
+    <div class="row">
+      <div class="brand row">
+        <svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32">
+          <path fill="currentColor" d="M1 6 12 1V26L1 31ZM14 1 24 6V31L14 26Z"/>
+          <path fill="#e88d42" d="M26 6 32 3V28L26 31Z"/>
+        </svg>折页印务
+      </div>
+      <h1>生产交接</h1>
+      <span class="stamp row"><time datetime="2026-06-18T14:00">2026-06-18　14:00</time></span>
+    </div>
+    <div class="row options">
+      <div class="switch row" role="group" aria-label="示例版本">
+        <button aria-pressed="false" id="before">原稿</button><button aria-pressed="true" id="after">定稿</button>
+      </div>
+      <label class="row source"><input type="checkbox" id="history" checked>提供日报</label>
+      <button class="outline row" id="inspect" aria-haspopup="dialog">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+          <rect x="1" y="1" width="14" height="14" rx="2"/><path d="M6 1V15M6 7H15"/>
+        </svg>设计拆解
+      </button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section class="overview" aria-label="全日概况">
+    <article class="panel priority">
+      <h2 class="row">优先跟进 · <span id="deadline"></span></h2>
+      <p id="subject"></p>
+      <p id="reason"><span></span><span></span></p>
+      <button id="open" class="row" aria-haspopup="dialog">查看工单 <span aria-hidden="true">↗</span></button>
+      <svg class="proof" viewBox="0 0 240 240" aria-hidden="true">
+        <g fill="none" stroke="#87bcb0" stroke-width=".8">
+          <path d="M29 23H15V37M211 23H225V37M15 203V217H29M225 203V217H211"/>
+          <circle cx="120" cy="120" r="102" stroke-dasharray="2 5"/>
+          <path d="M9 120H21M15 114V126M219 120H231M225 114V126"/>
+        </g>
+        <g transform="translate(120 120) rotate(11) translate(-65 -86)">
+          <rect x="3" y="8" width="135" height="177" rx="3" fill="#062a27"/>
+          <rect x="1" y="1" width="132" height="179" rx="2" fill="#e8eadb"/>
+          <path d="M4 176H131M4 178H131M131 4V176" stroke="#a9bdb5" stroke-width=".7"/>
+          <use id="cover" width="131" height="174"/>
+        </g>
+      </svg>
+    </article>
+    <dl class="panel stats">
+      <div class="metric">
+        <dt>今日已交付</dt>
+        <dd><strong id="delivered"></strong><span id="daily"></span><div class="completion" aria-hidden="true"></div></dd>
+      </div>
+      <div class="metric">
+        <dt>待交工单金额</dt>
+        <dd><strong id="amount"></strong><span id="remaining"></span></dd>
+      </div>
+      <div class="series">
+        <dt><b>每日交付量（单）</b><span>6 月 11 日至 17 日</span></dt>
+        <dd aria-live="polite"><ul class="days"></ul><p id="absent" hidden>未提供这七天的交付日报。</p></dd>
+      </div>
+    </dl>
+  </section>
+  <section class="panel orders" aria-labelledby="orders-title">
+    <div class="row tools between">
+      <h2 id="orders-title">今日工单<span id="count" role="status"></span></h2>
+      <div class="filters row" role="group" aria-label="按状态筛选工单"></div>
+    </div>
+    <div class="columns" aria-hidden="true">
+      <span>印品 / 工单号</span><span>状态</span><span>计划交付</span><span>跟单人</span><span>实际交付</span><span class="money">金额（元）</span>
+    </div>
+    <ul id="jobs"></ul>
+    <p id="empty" hidden></p>
+  </section>
+  <p class="note">模拟数据 · 状态筛选只影响工单列表</p>
+</main>
+<dialog id="detail" aria-labelledby="detail-title">
+  <div class="row between"><h2 id="detail-title"></h2><form method="dialog"><button class="outline" autofocus>关闭</button></form></div>
+  <dl></dl>
+</dialog>
+<dialog id="guide" aria-labelledby="guide-title">
+  <div class="row between"><h2 id="guide-title">设计拆解</h2><form method="dialog"><button class="outline" autofocus>关闭</button></form></div>
+  <p>接班时，先找待确认工单里最早要交的那一单。原稿把它和三项统计并排放，定稿用深底突出工单，配上封面方便辨认。</p>
+  <dl id="tokens"></dl>
+  <p>今天的交付数可以和总单数比。待交金额只有当前值。取消“提供日报”，看日交付量的图能否去掉，同时保留今天的统计。</p>
+  <p>试试只看“待确认”，再切回原稿。筛选、两笔工单的金额和跟单人都应保留，上方仍是全日概况。</p>
+</dialog>
+<script>
+  // 金额以整元计，计划与实际交付均为同一天。明细、概况和两版布局共用这份工单。
+  const orders = [
+    { id: 'P-6102', name: '花园手记', cover: 'garden', owner: '方圆', amount: 1760, due: '10:30', actual: '10:18', status: '已交付', note: '门店已签收' },
+    { id: 'P-6105', name: '夏夜唱片会', cover: 'sound', owner: '林舟', amount: 820, due: '12:00', actual: '12:04', status: '已交付', note: '主办方已自提' },
+    { id: 'P-6107', name: '折纸工作坊', cover: 'fold', owner: '方圆', amount: 2480, due: '14:40', status: '生产中', note: '正在装订' },
+    { id: 'P-6108', name: '潮汐图鉴', cover: 'tide', owner: '陈禾', amount: 3680, due: '15:30', status: '待确认', note: '等客户确认封面专色' },
+    { id: 'P-6110', name: '山间光影展', cover: 'light', owner: '林舟', amount: 1620, due: '16:40', status: '生产中', note: '正在模切' },
+    { id: 'P-6113', name: '城市漫游地图', cover: 'city', owner: '方圆', amount: 940, due: '17:30', status: '待确认', note: '等客户确认折页方向' },
+  ];
+  const reports = [6, 9, 0, 7, null, 11, 8];
+  const $ = selector => document.querySelector(selector);
+  const yuan = value => value.toLocaleString('zh-CN');
+  const pending = orders.filter(order => !order.actual);
+  const done = orders.length - pending.length;
+  const first = pending.filter(order => order.status === '待确认').sort((a, b) => a.due.localeCompare(b.due))[0];
+  if (first) {
+    $('#deadline').textContent = first.due + ' 前交付';
+    $('#subject').textContent = first.name;
+    $('#reason span').textContent = first.owner + '跟单，';
+    $('#reason span:last-child').textContent = first.note;
+    $('#cover').setAttribute('href', '#' + first.cover);
+    $('#open').onclick = () => showOrder(first);
+  } else {
+    $('.priority h2').textContent = '交接概况';
+    $('#subject').textContent = orders.length ? '没有待确认工单' : '今日暂无工单';
+    $('#open').hidden = true;
+    $('.proof').setAttribute('hidden', '');
+  }
+  $('#delivered').textContent = done;
+  $('#daily').textContent = orders.length ? '/ ' + orders.length + ' 单' : '单';
+  $('#remaining').textContent = pending.length + ' 单';
+  $('#amount').textContent = '¥' + yuan(pending.reduce((sum, job) => sum + job.amount, 0));
+  $('.completion').innerHTML = orders.map((_, i) => `<i class="${i < done ? 'done' : ''}"></i>`).join('');
+
+  function showReports(values) {
+    $('#absent').hidden = Boolean(values);
+    $('.days').replaceChildren();
+    if (!values) return;
+    const peak = Math.max(...values.filter(value => value !== null), 1);
+    $('.days').innerHTML = values.map((value, i) => `
+      <li><time datetime="2026-06-${11 + i}">${11 + i} 日</time>
+        ${value === null ? '<span class="gap">缺报</span>' :
+          `<span>${value}</span><i aria-hidden="true" style="height:${value / peak * 38}px"></i>`}
+      </li>`).join('');
+  }
+  const updateHistory = () => showReports($('#history').checked ? reports : null);
+  $('#history').onchange = updateHistory;
+  updateHistory();
+
+  function showOrder(order) {
+    const fields = [
+      ['工单号', order.id], ['状态', order.status], ['跟单人', order.owner],
+      ['计划交付', order.due], ['实际交付', order.actual ?? '未交付'],
+      ['金额', '¥' + yuan(order.amount)], ['交接备注', order.note],
+    ];
+    $('#detail-title').textContent = order.name;
+    $('#detail dl').innerHTML = fields.map(([key, value]) => `<div><dt>${key}</dt><dd>${value}</dd></div>`).join('');
+    $('#detail').showModal();
+  }
+
+  const styles = { '待确认': 'wait', '生产中': 'active', '已交付': 'done' };
+  function filterBy(status) {
+    const visible = orders.filter(order => status === '全部' || order.status === status);
+    for (const button of document.querySelectorAll('.filters button')) {
+      button.setAttribute('aria-pressed', button.textContent === status);
+    }
+    $('#count').textContent = visible.length + ' 单' + (status === '全部' ? '' : ' · 仅筛选列表');
+    $('#empty').hidden = visible.length > 0;
+    $('.columns').hidden = !visible.length;
+    $('#empty').textContent = orders.length ? '没有符合当前筛选条件的工单。' : '今日暂无工单。';
+    $('#jobs').replaceChildren();
+    for (const order of visible) {
+      const row = document.createElement('li');
+      row.className = 'order';
+      row.dataset.order = order.id;
+      row.innerHTML = `
+        <button class="job" aria-haspopup="dialog">
+          <svg aria-hidden="true" class="thumb"><use href="#${order.cover}" width="100%" height="100%"/></svg>
+          <span><span class="name">${order.name}</span><small>${order.id}</small></span>
+        </button>
+        <span><span class="field-label">状态</span><span class="tag ${styles[order.status]}">${order.status}</span></span>
+        <span><span class="field-label">计划交付</span><time class="due">${order.due}</time></span>
+        <span><span class="field-label">跟单人</span>${order.owner}</span>
+        <span><span class="field-label">实际交付</span>${order.actual ? `<time class="actual">${order.actual}</time>` : '未交付'}</span>
+        <span class="money"><span class="field-label">金额（元）</span><bdi>${yuan(order.amount)}</bdi></span>`;
+      row.querySelector('.job').onclick = () => showOrder(order);
+      $('#jobs').append(row);
+    }
+  }
+  for (const status of ['全部', ...Object.keys(styles)]) {
+    const button = document.createElement('button');
+    button.textContent = status;
+    button.onclick = () => filterBy(status);
+    $('.filters').append(button);
+  }
+  filterBy('全部');
+
+  for (const button of document.querySelectorAll('.switch button')) {
+    button.onclick = () => {
+      const before = button.id === 'before';
+      document.body.classList.toggle('before', before);
+      $('#before').setAttribute('aria-pressed', before);
+      $('#after').setAttribute('aria-pressed', !before);
+    };
+  }
+  function renderTokens() {
+    const rules = [
+      ['优先项底色', '--color-bg-priority'], ['定稿单名与指标', '--type-key'],
+      ['指标标签', '--type-label'], ['组内间距', '--space-tight'],
+      ['概况与列表间距', '--space-section'], ['定稿面板圆角', '--radius-panel'],
+    ];
+    const tokens = getComputedStyle(document.documentElement);
+    $('#tokens').innerHTML = rules.map(([role, key]) =>
+      `<div><dt>${role}</dt><dd><code>${key}</code> · ${tokens.getPropertyValue(key).trim()}</dd></div>`).join('');
+  }
+  $('#inspect').onclick = () => {
+    renderTokens();
+    $('#guide').showModal();
+  };
+  window.addEventListener('resize', () => { if ($('#guide').open) renderTokens(); });
+</script>
+</body>
+</html>

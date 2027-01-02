@@ -64,6 +64,8 @@ Open the [example gallery](index.html) from a local copy of the plugin. Pick a q
 - [A finished list page](skills/uxuidesign-build/assets/list-page.html): filters,
   selection across pages, a dialog with validation and saving, and loading,
   empty, and failed states you can switch to.
+- In the [print desk](skills/uxuidesign-build/assets/print-desk.html), filter by 待确认 and open each job. Turn off 提供日报 to remove the historical series. Today's totals still come from all six jobs. See the [layout notes](skills/uxuidesign-build/references/print-desk.md) for the tradeoffs.
+- Open the [repair board](skills/uxuidesign-build/assets/repair-board.html) with [dashboard.css](skills/uxuidesign-build/assets/dashboard.css) and [mini-charts.js](skills/uxuidesign-build/assets/mini-charts.js) beside it. Compare 全部门店 with 江湾店 for June 14, then select 西桥店 to see a day without jobs. The [component guide](skills/uxuidesign-build/references/dashboard-kit.md) shows how to adapt a metric to your own theme. Keep the license notice when adapting the stylesheet.
 - [Style specimens](skills/uxuidesign-explore/assets/styles.html): one page drawn
   in eight styles, switched with the arrow keys.
 - [Shift handover](skills/uxuidesign-explore/assets/task-views.html) shows the same inspection reports by time and by workshop. In each view, find who reported the latest severe issue and which workshop has the most severe issues. Compare what you have to open or count.
@@ -141,7 +143,8 @@ plugins/design-next/
 ├── README.md, index.html, PROMPTS.md, THIRD_PARTY_NOTICES.md
 ├── LICENSES/
 └── skills/
-    ├── uxuidesign-build/      SKILL.md, references/from-design.md, assets/list-page.html
+    ├── uxuidesign-build/      SKILL.md, references/, assets/list-page.html, assets/print-desk.html
+    │   └── assets/           repair-board.html, dashboard.css, mini-charts.js
     ├── uxuidesign-review/     SKILL.md, references/, scripts/measure.js, scripts/inventory.js, assets/examples.html, assets/control-lab.html
     ├── uxuidesign-polish/     SKILL.md, references/case-status-panel.md
     ├── uxuidesign-explore/    SKILL.md, references/, assets/switcher.html, assets/styles.html
@@ -201,6 +204,8 @@ node --test tests/design_next_browser.cjs
   written.
 - For the motion lab, [replay the four comparisons](../../tests/design_next_scenarios.md#动效对照页) at desktop and phone widths. Include a reversed seek and a change to the system motion preference.
 - For dashboard polish, [compare the graph with the daily records](../../tests/design_next_scenarios.md#看板精修对照) and check how the same task goes on a different dataset.
+- For the print desk, run the [record checks](skills/uxuidesign-review/references/measuring.md#按记录核对改版前后的值) in both layouts. Use the [venue exercise](../../tests/design_next_scenarios.md#场馆结算) for a separate task.
+- For the repair board, open the three files together offline and check the [shop and search scopes](skills/uxuidesign-build/references/dashboard-kit.md#换数据再看一次).
 - For behavior checks in a repository checkout, run the [manual scenarios](../../tests/design_next_scenarios.md) in isolated copies. Use host records to check skill selection. The [bookmobile exercise](../../tests/design_next_scenarios.md#流动图书馆) compares decisions with and without the skill on the same interface.
 
 ## Status

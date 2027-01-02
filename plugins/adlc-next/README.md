@@ -33,6 +33,14 @@ another skill when you want only that kind of result, for example a review
 without fixes or a design without implementation. `adlc-router` answers when
 you ask which ADLC skill fits, then stops.
 
+You can ask about a recurring maintenance problem even when there is no pending change.
+
+```text
+$adlc-next:ads-survey Which parts of the import pipeline could we simplify? We keep updating three parsers for one format change.
+```
+
+In Claude Code, start with `/adlc-next:ads-survey`. The [simplification survey](skills/ads-survey/references/simplification.md) reports what could change, what still protects callers and how to check each proposal. It leaves the project untouched. An ordinary question about how the pipeline works skips this extra analysis.
+
 ## Skills
 
 The skills fall into four groups by what they work on, plus two plugin-level
@@ -56,7 +64,7 @@ flat.
 
 | Skill | Use it to | Ends when |
 |---|---|---|
-| `ads-survey` | Find out how the project currently works, with sources | The question is answered or the unknowns are named |
+| `ads-survey` | Trace how a project works or find ways to simplify existing code and tests | Findings cite sources and identify remaining unknowns |
 | `ads-requirements` | Settle the problem and its success conditions | Problem, outcome, scope, constraints, and success conditions are written |
 | `ads-architecture` | Decide structure, codebase layout, dependencies, and interfaces | The decision is sized, reasoned, and recorded |
 | `ads-domain` | Make business terms, rules, and ownership explicit | Terms are defined, rules have a status, and ownership is assigned |
@@ -155,7 +163,7 @@ plugins/adlc-next/
     ├── sdlc-test-first/       SKILL.md, references/test-first.md
     ├── sdlc-bugfix/           SKILL.md, references/bugfix.md
     ├── sdlc-ship/             SKILL.md, references/ship.md
-    ├── ads-survey/            SKILL.md, references/survey.md
+    ├── ads-survey/            SKILL.md, references/survey.md, references/simplification.md
     ├── ads-requirements/      SKILL.md, references/requirements.md
     ├── ads-architecture/      SKILL.md, references/architecture.md, references/structure.md
     ├── ads-domain/            SKILL.md, references/domain.md

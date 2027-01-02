@@ -1,10 +1,10 @@
 ---
 name: ads-survey
-description: "Explicit-only ADLC project survey. Use only when the user invokes $adlc-next:ads-survey or /adlc-next:ads-survey to establish, with sources, how an existing project currently works on a question: structure, entry points, commands, existing decisions, constraints, and unknowns. Read-only. Not for work that was not delegated through this command."
+description: "Read-only ADLC project survey. Use only when the user invokes $adlc-next:ads-survey or /adlc-next:ads-survey to trace how a project works or to identify simplifications in existing code and tests. Cite sources and flag unknowns."
 disable-model-invocation: true
 metadata:
-  version: "0.1"
-  updated: "2026-11-13"
+  version: "0.2"
+  updated: "2027-01-02"
 ---
 
 # Survey
@@ -22,17 +22,13 @@ rule is in [the shared conventions](../sdlc-solve/references/conventions.md).
 
 ## Inputs
 
-The question to answer and the decision or task it serves; the project to
-survey.
+Identify the project, the question and the decision it informs. A request to find simplifications can start from a maintenance problem or a subsystem without a diff.
 
 ## Workflow
 
-1. Read [the shared conventions](../sdlc-solve/references/conventions.md) and
-   [the survey method](references/survey.md).
-2. Frame the question, read the project in the method's order, and record
-   findings with sources.
-3. Report in the reply, or in the task file when the survey serves an ADLC
-   task.
+1. Read [the shared conventions](../sdlc-solve/references/conventions.md) and follow the [survey method](references/survey.md).
+2. Only when the user asks what could be simplified in existing code or tests, also use the [simplification survey](references/simplification.md). Report in the reply only. Leave all files, including task records, unchanged.
+3. For other questions, report in the reply, or in the task file when the survey serves an ADLC task.
 
 ## Output and completion
 

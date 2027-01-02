@@ -41,7 +41,7 @@ EXPECTED_SKILLS = frozenset(
 MODEL_INVOCABLE = frozenset({"uxuidesign-review"})
 LINK = re.compile(r"\]\(([^)#\s<>]+)(?:#[^)]*)?\)")
 SECTION = re.compile(r"([\w-]+\.md)\)?\s*第 ([\d、 到和]+)节")
-LOCAL_PATH = re.compile(r"/Users/|/Volumes/|/home/[a-z]")
+LOCAL_PATH = re.compile(rb"/Users/|/Volumes/|/home/[a-z]")
 
 
 def package_files() -> list[Path]:
@@ -129,7 +129,13 @@ class DesignNextPackageTest(unittest.TestCase):
         for name in EXPECTED_SKILLS:
             self.assertIn(f"`{name}`", readme)
         for path in package_files():
-            self.assertIsNone(LOCAL_PATH.search(path.read_text(encoding="utf-8")), path)
+            # Scan screenshot metadata too, without treating PNG data as UTF-8.
+            content = path.read_bytes()
+            self.assertIsNone(LOCAL_PATH.search(content), path)
+            if path.suffix == ".png":
+                self.assertTrue(content.startswith(b"\x89PNG\r\n\x1a\n"), path)
+            else:
+                content.decode("utf-8")
 
 
 if __name__ == "__main__":

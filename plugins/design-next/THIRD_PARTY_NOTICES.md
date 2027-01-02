@@ -16,6 +16,7 @@ with the copyright notice shown.
 
 | Work | Copyright notice | Revision read | Used for |
 |---|---|---|---|
+| [yasirnoori/unslop-dashboard](https://github.com/yasirnoori/unslop-dashboard/tree/dfdefd48ee9116746b7d3be188c71133bb2d510d) | Copyright (c) 2026 Yasir Ahmad Noori | `dfdefd4` | Inspiration for tracing a finished screen back to its components, choosing small charts according to available data, and checking content after a redesign. The print shop example, artwork, code, screenshots and exercises are original. |
 | [thecuvii/skills](https://github.com/thecuvii/skills/tree/bfd1155ea9e5fb74a88d96662531346dcced44e5) | Copyright (c) 2026 cuvii | `bfd1155` | Control hit areas, validation during a click, wrapping primitives, checking labels against behavior, font subsets and clipped glyphs. The [interactive examples](https://cuvii.dev/skills/) inspired the format. The code, illustrations and booking example here are original. |
 | [jakubkrehel/skills](https://github.com/jakubkrehel/skills) | Copyright (c) 2026 Jakub Krehel | `2c72762` | Layout, typography, color, tokens, surfaces, accessibility, copy, motion, viewport checks, variant and state switcher, building from a design, reading how a page was built (`dissect.js`) |
 | [tinydesign-wq/chris-skills](https://github.com/tinydesign-wq/chris-skills/tree/16a248fb9cab6c9ebb033fe638c5f867304c4d50) | Copyright (c) 2026 吴哲轩Chris | `16a248f` | Inspiration for comparing a whole dashboard and revisiting chart and copy details. The sample data, artwork, and implementation are original. |

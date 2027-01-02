@@ -3,8 +3,8 @@ name: uxuidesign-build
 description: "做新的页面、弹窗、表单或组件：先定主次和骨架，用项目已有的组件和变量，连同空、加载、报错一起做好；有设计稿时照稿还原；也回答用弹窗还是抽屉、数据用什么图这类选择。只在用户输入 $design-next:uxuidesign-build 或 /design-next:uxuidesign-build 时使用，平时写功能带到的界面不用。"
 disable-model-invocation: true
 metadata:
-  version: "0.4"
-  updated: "2026-12-31"
+  version: "0.5"
+  updated: "2027-01-02"
 ---
 
 # 做界面
@@ -50,6 +50,8 @@ metadata:
 只读用得上的一节，**记下哪几条适用**，第 4 节要拿它们逐条对照。项目没有规范时，尺寸用 [criteria.md](../uxuidesign-review/references/criteria.md) 的默认数值。
 
 想看一个做完整的样子，打开 [assets/list-page.html](assets/list-page.html)：筛选、跨页选择、弹窗里的校验和提交、加载和失败，都能点。借它的写法，不照搬它的外观。
+
+做数据后台时，先按[指标卡的取舍](../uxuidesign-review/references/dashboard-patterns.md#一排指标该放什么)核对每个数字能配什么。需要把取值落实到组件时，看[印务交接案例](references/print-desk.md)。换业务时重新判断谁需要先处理哪件事。
 
 ## 3. 写
 

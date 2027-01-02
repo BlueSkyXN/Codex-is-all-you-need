@@ -2,8 +2,8 @@
 name: uxuidesign-review
 description: "评审产品界面并给出问题清单，不改代码。检查任务能否完成、信息是否误导、视觉层次、组件状态、键盘操作和动效，也核对设计稿差异。每条写清位置、证据、影响和改法。只在用户明确要求评价界面时使用，例如“看看这个界面哪里不好”“设计走查”“UI review”“和设计稿对一下”，或输入 $design-next:uxuidesign-review、/design-next:uxuidesign-review。写功能、改样式、修缺陷时不用，改完界面后也不自动跟一次评审。"
 metadata:
-  version: "0.9"
-  updated: "2026-12-31"
+  version: "0.10"
+  updated: "2027-01-02"
 ---
 
 # 界面评审
@@ -52,6 +52,7 @@ metadata:
 | 搜索、登录、分步流程、跨几天办完的事、导入、审批、文档、AI 对话 | [references/page-types-flow.md](references/page-types-flow.md) 对应的一节 |
 | 官网、落地页、定价 | [references/page-types-public.md](references/page-types-public.md) |
 | 有图表 | [references/charts.md](references/charts.md) |
+| 指标卡与旁边的小图 | 按[数据条件](references/dashboard-patterns.md#一排指标该放什么)核对参照、分母和时间范围，再试能否查到准确值 |
 | 用户关心“AI 味”，或测量结果有 `tells` | [references/ai-tells.md](references/ai-tells.md) |
 | 点不到、容易点错、第一次提交没反应 | [定点检查](references/measuring.md#7-点在这里会命中谁)、[表单校验](references/forms.md#3-校验)，对照[工位预约](assets/control-lab.html) |
 | 操作名称、确认选项或结果提示有歧义 | 按 [copy.md](references/copy.md) 第 2、3 节核对实际改变和保留的内容 |
@@ -98,6 +99,8 @@ metadata:
 最后写明看了哪些页面、宽度和状态，哪些没看。没有重要问题时直接说没有，不凑数。数据或环境不足以判断时，写“证据不足”，不写通过。
 
 ## 评审一次改动时
+
+表格、看板或图表重排后，按[记录和统计范围](references/measuring.md#按记录核对改版前后的值)对照原始数据。金额、状态、日期都还在，也可能换了归属。分开报告哪一笔显示错、哪处看起来容易读错、哪些缺依据。
 
 范围只算改动涉及的界面，原来就有的问题另列。除了看新增的，还要看**被删掉的**：`aria-*`、`alt`、`<label>`、焦点样式、`prefers-reduced-motion`、`tabular-nums`、截断和换行处理、报错和空状态的文字。`<button>`、`<a>`、`<nav>` 被换成 `<div>` 也算。换成了等效写法的不用报。
 

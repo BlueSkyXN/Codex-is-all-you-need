@@ -3,8 +3,8 @@ name: uxuidesign-polish
 description: "把点名的界面一轮轮改好：先查清前几遍为什么没改好，对照同类成品找差距，从信息主次到动效逐层修改，每轮截图复查。只在用户输入 $design-next:uxuidesign-polish 或 /design-next:uxuidesign-polish 时使用，顺手改个样式不用。"
 disable-model-invocation: true
 metadata:
-  version: "0.5"
-  updated: "2026-12-31"
+  version: "0.6"
+  updated: "2027-01-02"
 ---
 
 # 界面打磨
@@ -17,6 +17,8 @@ metadata:
 - 整页打磨按第 1 到 7 节做，见[完整案例](references/case-status-panel.md)。
 
 精修看板时，先从明细挑出峰值、零值和缺测位置，在原图和改后图上各找一次。原图已有矛盾时列出差异，有可靠来源且允许纠正时才改读数。见[图表精修](../uxuidesign-review/references/charts.md)和[整页对照](assets/polish-lab.html)。示例的五幅画面用来分辨每处改动的作用，实际只处理获准的部分。
+
+重排会改变数据位置时，改前按稳定编号记下关键字段和分组，改后在相同条件下[逐笔复核](../uxuidesign-review/references/measuring.md#按记录核对改版前后的值)。把明细缩成小图时，保留原来查准确值的办法。只要求调整样式时，发现数据本身有误就列出差异。
 
 ## 边界
 

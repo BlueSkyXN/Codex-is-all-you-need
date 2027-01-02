@@ -1,0 +1,150 @@
+/*
+ * 局部改编自 yasirnoori/unslop-dashboard 的 unslop.css（dfdefd4）。
+ * 保留间距、圆角和状态配色，改用局部选择器、可覆盖的颜色和容器宽度。
+ * https://github.com/yasirnoori/unslop-dashboard/blob/dfdefd48ee9116746b7d3be188c71133bb2d510d/unslop-dashboard/assets/unslop.css
+ *
+ * MIT License
+ * Copyright (c) 2026 Yasir Ahmad Noori
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+/* 只挂在目标区域。已有主题可在 .dn-dash 上映射 --dn-accent、--dn-ink 等。 */
+.dn-dash {
+  --dn-paper: #fff;
+  --dn-ink: #111;
+  --dn-muted: #5e5e60;
+  --dn-line: #e5e7eb;
+  --dn-well: #f6f7f9;
+  --dn-accent: #194afb;
+  --dn-selected: #edf1ff;
+  --dn-wait-bg: #fef3c7;
+  --dn-wait: #924a00;
+  --dn-bad-bg: #ffe9ea;
+  --dn-bad: #c4262e;
+  --dn-ok-bg: #e4f9eb;
+  --dn-ok: #187a33;
+  --dn-space: 12px;
+  --dn-gutter: 24px;
+  --dn-stat-radius: 16px;
+  --dn-column-radius: 12px;
+  --dn-card-radius: 10px;
+  --dn-control-radius: 6px;
+  color: var(--dn-ink);
+  background: var(--dn-paper);
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  container: dashboard / inline-size;
+}
+.dn-dash :where(*, *::before, *::after) { box-sizing: border-box }
+.dn-dash :where(button, input, select) { font: inherit; color: inherit }
+.dn-dash :where(button, select):enabled { cursor: pointer }
+.dn-dash :focus-visible { outline: 3px solid var(--dn-accent); outline-offset: 2px }
+.dn-dash .dn-icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
+.dn-dash .dn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.dn-dash .dn-between { justify-content: space-between }
+
+/* 门店等全局条件和只管列表的工具栏分开。 */
+.dn-dash .dn-shell { display: grid; grid-template-columns: 210px minmax(0, 1fr); min-height: 100% }
+.dn-dash .dn-aside { background: var(--dn-well); padding: var(--dn-gutter) 16px; display: flex; flex-direction: column; gap: 32px; min-width: 0 }
+.dn-dash .dn-nav { display: grid; gap: 4px; min-width: 0 }
+.dn-dash .dn-nav button {
+  display: flex; align-items: center; gap: 8px; background: transparent; min-height: 38px; font-weight: 500;
+  padding: 6px 10px; border: 0; border-radius: var(--dn-control-radius); text-align: start;
+}
+.dn-dash .dn-nav button:hover { background: var(--dn-paper) }
+.dn-dash .dn-nav button[aria-pressed=true] { color: var(--dn-accent); background: var(--dn-selected); font-weight: 600 }
+.dn-dash .dn-nav button[aria-pressed=true] .dn-icon { stroke-width: 2.2 }
+.dn-dash .dn-count { margin-inline-start: auto; color: var(--dn-muted); font-weight: 400; font-size: 13px }
+.dn-dash .dn-content { padding: var(--dn-gutter); min-width: 0; container: desk / inline-size }
+.dn-dash .dn-action, .dn-dash .dn-field {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 36px;
+  border: 1px solid #868891; background: var(--dn-paper); border-radius: var(--dn-control-radius);
+  padding: 6px 12px; font-size: 13px;
+}
+.dn-dash .dn-action { font-weight: 600; justify-content: center }
+.dn-dash .dn-action:hover { border-color: var(--dn-accent) }
+.dn-dash .dn-action[aria-pressed=true], .dn-dash .dn-action.dn-primary { color: white; background: var(--dn-accent); border-color: transparent }
+.dn-dash .dn-action:is([aria-pressed=true], .dn-primary):enabled:hover { filter: brightness(.93) }
+.dn-dash .dn-action:disabled { cursor: default; background: var(--dn-well); color: var(--dn-muted); border-color: var(--dn-line) }
+.dn-dash .dn-field { background: var(--dn-well); color: var(--dn-muted); padding-inline: 10px }
+.dn-dash .dn-field input { width: 100%; min-width: 0; padding: 0; border: 0; color: var(--dn-ink); background: transparent }
+.dn-dash .dn-field input::placeholder { color: var(--dn-muted); opacity: 1 }
+.dn-dash .dn-field:focus-within { outline: 3px solid var(--dn-accent); outline-offset: 2px }
+.dn-dash .dn-field:focus-within input:focus { outline: none }
+
+/* 同排对齐读数，剩下的空间留给有依据的图或说明。 */
+.dn-dash .dn-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: var(--dn-space) }
+.dn-dash .dn-stat {
+  display: flex; flex-direction: column; gap: 6px; padding: 16px 20px; margin: 0;
+  border: 1px solid var(--dn-line); border-radius: var(--dn-stat-radius); min-width: 0; overflow-wrap: anywhere;
+}
+.dn-dash .dn-stat dt { display: flex; gap: 8px; align-items: center; color: var(--dn-muted) }
+.dn-dash .dn-stat dd { margin: 0 }
+.dn-dash .dn-value { font-size: 38px; font-weight: 600; letter-spacing: -.03em; line-height: 1.2 }
+.dn-dash .dn-value small { margin-inline-start: 6px; font-size: 14px; color: var(--dn-muted); letter-spacing: normal; font-weight: 400 }
+.dn-dash .dn-caption { color: var(--dn-muted); font-size: 12px }
+.dn-dash .dn-stat .dn-visual { margin-top: auto; padding-top: 6px }
+
+/* 小图的读数和日期直接显示。颜色和高度只提供第二条线索。 */
+.dn-dash .dn-series {
+  display: flex; align-items: end; gap: 2px; margin: 0; padding: 0; list-style: none;
+  font-size: 12px; text-align: center; overflow-x: auto;
+}
+.dn-dash .dn-series li { flex: 1 0 24px; min-width: max-content; display: flex; flex-direction: column; align-items: center; white-space: nowrap }
+.dn-dash .dn-series .dn-period { order: 2; padding-top: 3px; margin-top: 3px; border-top: 1px solid var(--dn-line); color: var(--dn-muted); width: 100% }
+.dn-dash .dn-tick { display: block; width: 8px; border-radius: 2px 2px 0 0; background: var(--dn-accent) }
+.dn-dash .dn-dot { width: 5px; height: 5px; margin-top: 2px; border-radius: 50%; background: var(--dn-accent) }
+.dn-dash .dn-missing { color: var(--dn-wait) }
+.dn-dash .dn-track { display: block; height: 10px; border-radius: 3px; background: var(--dn-line); margin-block: 10px 4px; overflow: hidden }
+.dn-dash .dn-track i { display: block; height: 100%; background: var(--dn-accent) }
+
+/* 列底色负责分组，卡片只有细边。阶段写在列头，需要处置的例外标在单上。 */
+.dn-dash .dn-toolbar { margin: 24px 0 14px; padding-top: 18px; border-top: 1px solid var(--dn-line); gap: var(--dn-space) }
+.dn-dash .dn-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: 8px; overflow-x: auto; align-items: start }
+.dn-dash .dn-lane { display: grid; gap: 6px; border-radius: var(--dn-column-radius); padding: 6px; background: var(--dn-well); min-width: 0 }
+.dn-dash .dn-lane h3 { margin: 4px 6px 6px; font-size: 14px; font-weight: 600 }
+.dn-dash .dn-lane .dn-count { margin: 0; padding: 0 6px; background: var(--dn-paper); border: 1px solid var(--dn-line); border-radius: 5px }
+.dn-dash .dn-card { background: var(--dn-paper); border: 1px solid var(--dn-line); border-radius: var(--dn-card-radius); padding: 12px; min-width: 0; overflow-wrap: anywhere }
+.dn-dash .dn-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--dn-line); font-size: 13px }
+.dn-dash .dn-tag { font-size: 12px; line-height: 1.5; padding: 2px 6px; border-radius: 4px; font-weight: 500 }
+.dn-dash .dn-tag[data-tone=wait] { background: var(--dn-wait-bg); color: var(--dn-wait) }
+.dn-dash .dn-tag[data-tone=bad] { background: var(--dn-bad-bg); color: var(--dn-bad) }
+.dn-dash .dn-tag[data-tone=ok] { background: var(--dn-ok-bg); color: var(--dn-ok) }
+
+@container dashboard (max-width: 979px) {
+  .dn-dash .dn-shell { grid-template-columns: minmax(0, 1fr) }
+  .dn-dash .dn-aside { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px }
+  .dn-dash .dn-nav { display: flex; width: 100%; overflow-x: auto; order: 1; padding: 5px }
+  .dn-dash .dn-nav button { flex: none }
+  .dn-dash .dn-content { padding: 16px }
+}
+@container desk (max-width: 720px) {
+  .dn-dash .dn-stats { grid-template-columns: 1fr }
+  .dn-dash .dn-board { grid-auto-columns: min(86%, 318px); scroll-snap-type: x proximity }
+  .dn-dash .dn-lane { scroll-snap-align: start }
+  .dn-dash .dn-toolbar > .dn-row { width: 100%; flex-wrap: wrap }
+  .dn-dash .dn-field { flex: 1 1 170px }
+  .dn-dash .dn-field input { font-size: 16px }
+}
+@media (pointer: coarse) {
+  .dn-dash .dn-action, .dn-dash .dn-field, .dn-dash .dn-nav button { min-height: 44px }
+  .dn-dash .dn-field input { font-size: 16px }
+}

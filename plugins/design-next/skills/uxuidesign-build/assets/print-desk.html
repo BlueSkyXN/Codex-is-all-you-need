@@ -33,6 +33,7 @@
     --type-body: 14px;
   }
   * { box-sizing: border-box }
+  [hidden] { display: none !important }
   body {
     margin: 0; background: var(--color-bg-page); color: var(--color-text-primary);
     font: var(--type-body)/1.5 "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -114,6 +115,7 @@
   .money { text-align: right }
   .order .money { font-weight: 600 }
   #jobs { list-style: none; padding: 0 }
+  #empty { padding: 16px 0; color: var(--color-text-secondary) }
   .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   .completion { display: flex; gap: 3px; margin-top: 9px; width: 80% }
   .completion i { flex: 1; height: 5px; background: var(--color-border); border-radius: 2px }
@@ -293,6 +295,7 @@
       <span>印品 / 工单号</span><span>状态</span><span>计划交付</span><span>跟单人</span><span>实际交付</span><span class="money">金额（元）</span>
     </div>
     <ul id="jobs"></ul>
+    <p id="empty" hidden></p>
   </section>
   <p class="note">模拟数据 · 状态筛选只影响工单列表</p>
 </main>
@@ -323,14 +326,21 @@
   const pending = orders.filter(order => !order.actual);
   const done = orders.length - pending.length;
   const first = pending.filter(order => order.status === '待确认').sort((a, b) => a.due.localeCompare(b.due))[0];
-  $('#deadline').textContent = first.due + ' 前交付';
-  $('#subject').textContent = first.name;
-  $('#reason span').textContent = first.owner + '跟单，';
-  $('#reason span:last-child').textContent = first.note;
-  $('#cover').setAttribute('href', '#' + first.cover);
-  $('#open').onclick = () => showOrder(first);
+  if (first) {
+    $('#deadline').textContent = first.due + ' 前交付';
+    $('#subject').textContent = first.name;
+    $('#reason span').textContent = first.owner + '跟单，';
+    $('#reason span:last-child').textContent = first.note;
+    $('#cover').setAttribute('href', '#' + first.cover);
+    $('#open').onclick = () => showOrder(first);
+  } else {
+    $('.priority h2').textContent = '交接概况';
+    $('#subject').textContent = orders.length ? '没有待确认工单' : '今日暂无工单';
+    $('#open').hidden = true;
+    $('.proof').setAttribute('hidden', '');
+  }
   $('#delivered').textContent = done;
-  $('#daily').textContent = '/ ' + orders.length + ' 单';
+  $('#daily').textContent = orders.length ? '/ ' + orders.length + ' 单' : '单';
   $('#remaining').textContent = pending.length + ' 单';
   $('#amount').textContent = '¥' + yuan(pending.reduce((sum, job) => sum + job.amount, 0));
   $('.completion').innerHTML = orders.map((_, i) => `<i class="${i < done ? 'done' : ''}"></i>`).join('');
@@ -368,6 +378,9 @@
       button.setAttribute('aria-pressed', button.textContent === status);
     }
     $('#count').textContent = visible.length + ' 单' + (status === '全部' ? '' : ' · 仅筛选列表');
+    $('#empty').hidden = visible.length > 0;
+    $('.columns').hidden = !visible.length;
+    $('#empty').textContent = orders.length ? '没有符合当前筛选条件的工单。' : '今日暂无工单。';
     $('#jobs').replaceChildren();
     for (const order of visible) {
       const row = document.createElement('li');

@@ -51,7 +51,7 @@ metadata:
 
 用户想直观确认时，按 [references/showcase.md](references/showcase.md) 做一页展示：颜色配对和对比度、文字、间距、组件的各种状态，加一个真实画面。
 
-从成品提取规则时，挑一处能说明取舍的画面，沿着“变量 → 组件 → 页面任务”写清取值怎样影响判断。换一组数据或一个角色复查，区分能复用的视觉规则和只适用于本页的业务条件。见[印务交接案例](../uxuidesign-build/references/print-desk.md)。缺少第二个场景时，注明目前只在原页面核实过。
+从成品提取规则时，挑一处能说明取舍的画面，沿着“变量 → 组件 → 页面任务”写清取值怎样影响判断。用第二个任务核实哪些能推广，只有一例时就限定在原页面。例如[印务台](../uxuidesign-build/references/print-desk.md)突出待确认工单，[维修看板](../uxuidesign-build/references/dashboard-kit.md)把待办分列。两者都把局部筛选放在明细旁，选哪一笔优先处理则要看各自的业务决定。
 
 需要让 Agent 每次改界面都读到时，在项目的 `AGENTS.md` 或 `CLAUDE.md` 里加一行指向它；修改指令文件前先告诉用户。
 

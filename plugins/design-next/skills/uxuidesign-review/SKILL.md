@@ -52,7 +52,7 @@ metadata:
 | 搜索、登录、分步流程、跨几天办完的事、导入、审批、文档、AI 对话 | [references/page-types-flow.md](references/page-types-flow.md) 对应的一节 |
 | 官网、落地页、定价 | [references/page-types-public.md](references/page-types-public.md) |
 | 有图表 | [references/charts.md](references/charts.md) |
-| 指标卡与旁边的小图 | 按[数据条件](references/dashboard-patterns.md#一排指标该放什么)核对参照、分母和时间范围，再试能否查到准确值 |
+| 数据后台和指标卡改版 | 先看[后台改版对照](references/ai-tells.md#后台改版先定位问题)，再按[数据条件](references/dashboard-patterns.md#一排指标该放什么)核对参照、分母、时间范围和准确读数 |
 | 用户关心“AI 味”，或测量结果有 `tells` | [references/ai-tells.md](references/ai-tells.md) |
 | 点不到、容易点错、第一次提交没反应 | [定点检查](references/measuring.md#7-点在这里会命中谁)、[表单校验](references/forms.md#3-校验)，对照[工位预约](assets/control-lab.html) |
 | 操作名称、确认选项或结果提示有歧义 | 按 [copy.md](references/copy.md) 第 2、3 节核对实际改变和保留的内容 |

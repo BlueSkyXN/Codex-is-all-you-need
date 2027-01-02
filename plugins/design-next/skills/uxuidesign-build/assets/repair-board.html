@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>维修看板 · 轮径车行</title>
+<link rel="stylesheet" href="dashboard.css">
+<script src="mini-charts.js"></script>
+<style>
+  /* 页面自己的品牌、车种和布局细节。通用组件只依赖 dashboard.css。 */
+  body { margin: 0; font-family: "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif }
+  h1, h2, p { margin: 0 }
+  h1 { font-size: 24px }
+  h2 { font-size: 18px }
+  .dn-dash .dn-shell { min-height: 100vh }
+  .dn-dash[data-theme=grove] { --dn-accent: #096855; --dn-selected: #ddf2ea; --dn-well: #f2f6f3 }
+  .brand { font-size: 18px; font-weight: 600; margin: 0 8px }
+  .brand svg { color: var(--dn-accent) }
+  .options { margin-top: auto; padding: 0 8px; font-size: 13px; color: var(--dn-muted) }
+  .options label { min-height: 40px; cursor: pointer }
+  .options input { width: 16px; height: 16px; margin: 0; accent-color: var(--dn-accent) }
+  .options select { border-radius: 6px; padding: 5px; border: 1px solid #868891; background: var(--dn-paper) }
+  .stamp { color: var(--dn-muted); font-size: 13px }
+  .heading { margin-bottom: 20px }
+  .jump { display: none; color: var(--dn-accent); text-underline-offset: 3px }
+  #location { color: var(--dn-accent); font-size: 14px; font-weight: 500; margin-left: 6px }
+  .dn-stat .dn-icon { color: var(--dn-accent) }
+  .returns .dn-icon, .returns .dn-dot { --dn-accent: #b34a12 }
+  .dn-stat .dn-visual { padding-top: 8px }
+  .dn-ratio { font-size: 16px; font-weight: 600 }
+  .dn-stat .dn-track { height: 12px; margin: 10px 0 7px }
+  .dn-stat .dn-track i { background: #188359 }
+  .dn-field { width: 235px }
+  .dn-lane h3 .dn-icon { color: var(--dn-muted) }
+  .dn-lane:nth-child(2) h3 .dn-icon { color: var(--dn-accent) }
+  .dn-lane:last-child h3 .dn-icon { color: var(--dn-ok) }
+  .ticket { display: block; width: 100%; text-align: start }
+  .ticket:hover { border-color: var(--dn-accent) }
+  .ticket:focus-visible { outline-offset: -3px }
+  .ticket .subject { margin-top: 14px; display: grid; grid-template-columns: minmax(0,1fr) 66px; align-items: center; gap: 6px }
+  .ticket strong { display: block; font-size: 16px; font-weight: 600; line-height: 1.3; margin-bottom: 4px }
+  .ticket .bike { width: 66px; height: 42px }
+  .ticket .dn-tag:empty { display: none }
+  .empty { margin: 10px; text-align: center; color: var(--dn-muted) }
+  .dn-board[hidden] { display: none }
+  #summary { font-size: 13px; font-weight: 400; margin-inline-start: 8px; color: var(--dn-muted) }
+  #clear { color: var(--dn-accent); margin-left: 8px; background: none; border: none; text-decoration: underline; min-height: 36px }
+  #clear[hidden] { display: none }
+  dialog { color: inherit; padding: 24px; border: 1px solid var(--dn-line); border-radius: 14px; width: min(420px, 92vw) }
+  dialog::backdrop { background: #19233c55 }
+  dialog dl { margin: 16px 0 0 }
+  dialog dl div { border-top: 1px solid var(--dn-line); padding-block: 9px }
+  dialog dt { color: var(--dn-muted) }
+  dialog dd { margin: 0; overflow-wrap: anywhere }
+  @container dashboard (max-width: 979px) {
+    .dn-shell { align-content: start }
+    .options { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 }
+    .brand { margin: 0 }
+  }
+  @container dashboard (max-width: 500px) {
+    .dn-dash .dn-nav { justify-content: space-between }
+    .dn-dash .dn-nav button { font-size: 13px; gap: 4px; padding-inline: 5px }
+    .dn-dash .dn-nav .dn-icon { display: none }
+  }
+  @container desk (max-width: 720px) {
+    .dn-dash .dn-stats { gap: 8px }
+    .dn-dash .dn-stat {
+      display: grid; grid-template-columns: 30% minmax(0, 1fr); grid-template-rows: auto 1fr;
+      gap: 4px 8px; padding: 12px; border-radius: 12px;
+    }
+    .dn-dash .dn-stat dt { font-size: 13px; gap: 4px }
+    .dn-dash .dn-stat .dn-value { grid-column: 1; grid-row: 2; font-size: 26px }
+    .dn-dash .dn-stat .dn-visual { grid-column: 2; padding-top: 0 }
+    .dn-dash .dn-stat .dn-track { margin: 4px 0 }
+    .dn-dash .dn-lane:has(h3:only-child) { display: none }
+    .dn-dash .dn-board.single { grid-auto-columns: 100% }
+    .heading { margin-bottom: 12px }
+    .jump { display: inline-flex; min-height: 40px; align-items: center }
+    .stamp { flex-basis: 100% }
+    .dn-field { width: auto }
+  }
+  @container desk (max-width: 330px) {
+    .dn-dash .dn-stat { grid-template-columns: 72px minmax(0, 1fr) }
+    .dn-dash .dn-stat dt .dn-icon { display: none }
+  }
+</style>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="shop" viewBox="0 0 24 24"><path d="M4 11v10h16V11M2 9l2-6h16l2 6a3 3 0 0 1-5 2 3.5 3.5 0 0 1-5 0 3.5 3.5 0 0 1-5 0 3 3 0 0 1-5-2ZM9 21v-6h6v6"/></symbol>
+    <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="tools" viewBox="0 0 24 24"><path d="M21 5.5 17 10l-3-1-1-3 4-4a6.5 6.5 0 0 0-8 8L3 16a3 3 0 0 0 4 4l6-6a6.5 6.5 0 0 0 8-8.5Z"/></symbol>
+    <symbol id="repeat" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6M12 7v5l3 2"/></symbol>
+    <symbol id="inbox" viewBox="0 0 24 24"><path d="M3 13 6 4h12l3 9v7H3zM3 13h5l1 3h6l1-3h5"/></symbol>
+    <symbol id="bike" viewBox="0 0 80 50">
+      <g fill="none" stroke="#34404e" stroke-linecap="round" stroke-width="2.6" stroke-linejoin="round">
+        <circle cx="16" cy="32" r="13"/><circle cx="64" cy="32" r="13"/>
+        <path d="M24 8h9m-4 0 2 6M52 14l-2-7h10"/>
+        <path d="M16 32 31 14 53 12 37 33 16 32M31 14l6 19m16-21 11 20" stroke="currentColor" stroke-width="3.6"/>
+        <circle cx="37" cy="33" r="3" fill="white"/><path d="m37 33 5 5h3"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+<div class="dn-dash">
+  <div class="dn-shell">
+    <aside class="dn-aside">
+      <div class="brand dn-row">
+        <svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3.6">
+          <circle cx="18" cy="18" r="15"/><path d="m4 23 9-11 9 12 10-11M9 30l9-12 9-12"/>
+        </svg>轮径车行
+      </div>
+      <div role="group" class="dn-nav" aria-label="门店"></div>
+      <div class="options">
+        <label class="dn-row dn-between">强调色<select id="theme"><option value="blue">靛蓝</option><option value="grove">松绿</option></select></label>
+        <label class="dn-row"><input id="history" type="checkbox" checked>接入历史日报</label>
+      </div>
+    </aside>
+    <main class="dn-content">
+      <header class="dn-row dn-between heading">
+        <h1>维修看板 <span id="location"></span></h1>
+        <a class="jump" href="#jobs">看工单 ↓</a>
+        <span class="stamp">模拟数据 · 截至 <time datetime="2026-06-18T14:00">2026-06-18 14:00</time></span>
+      </header>
+      <section class="dn-stats" aria-label="所选门店概况">
+        <dl class="dn-stat">
+          <dt><svg class="dn-icon" aria-hidden="true"><use href="#inbox"/></svg>今日接车</dt>
+          <dd class="dn-value"><span id="arrivals"></span><small>台</small></dd>
+          <dd class="dn-caption">6 月 12–18 日接车量（台）</dd>
+          <dd id="volume" class="dn-visual"></dd>
+        </dl>
+        <dl class="dn-stat returns">
+          <dt><svg class="dn-icon" aria-hidden="true"><use href="#repeat"/></svg>其中返修</dt>
+          <dd class="dn-value"><span id="returns"></span><small>台</small></dd>
+          <dd class="dn-caption">6 月 12–18 日返修量（台）</dd>
+          <dd id="rework" class="dn-visual"></dd>
+        </dl>
+        <dl class="dn-stat">
+          <dt><svg class="dn-icon" aria-hidden="true"><use href="#check"/></svg>今日完工率</dt>
+          <dd class="dn-value" id="rate"></dd>
+          <dd class="dn-caption">仅统计今日接车的工单</dd>
+          <dd class="dn-visual"><div id="progress"></div><span class="dn-caption" id="left"></span></dd>
+        </dl>
+      </section>
+      <section aria-labelledby="jobs">
+        <div class="dn-row dn-between dn-toolbar">
+          <h2 id="jobs" tabindex="-1">今日工单<span id="summary" role="status"></span></h2>
+          <div class="dn-row">
+            <label class="dn-field"><svg class="dn-icon" aria-hidden="true"><use href="#search"/></svg>
+              <input type="search" id="query" aria-label="搜索工单" placeholder="编号、故障、技师">
+            </label>
+            <button class="dn-action" id="late" aria-pressed="false">只看逾期</button>
+          </div>
+        </div>
+        <p id="notice" class="empty" hidden><span></span><button id="clear">清除筛选</button></p>
+        <div class="dn-board" role="region" aria-label="按工序分列的工单" tabindex="0">
+          <section class="dn-lane"><h3 class="dn-row"><svg class="dn-icon" aria-hidden="true"><use href="#search"/></svg>待检测<span class="dn-count"></span></h3></section>
+          <section class="dn-lane"><h3 class="dn-row"><svg class="dn-icon" aria-hidden="true"><use href="#tools"/></svg>维修中<span class="dn-count"></span></h3></section>
+          <section class="dn-lane"><h3 class="dn-row"><svg class="dn-icon" aria-hidden="true"><use href="#check"/></svg>已完工<span class="dn-count"></span></h3></section>
+        </div>
+      </section>
+    </main>
+  </div>
+  <dialog aria-labelledby="title">
+    <div class="dn-row dn-between"><h2 id="title"></h2><form method="dialog"><button class="dn-action" autofocus>关闭</button></form></div>
+    <dl></dl>
+  </dialog>
+</div>
+<template id="ticket">
+  <button class="dn-card ticket" aria-haspopup="dialog">
+    <span class="dn-row dn-between"><span class="dn-caption code"></span><span class="dn-tag"></span></span>
+    <span class="subject">
+      <span><strong></strong><span class="dn-caption model"></span></span>
+      <svg class="bike" aria-hidden="true"><use href="#bike"/></svg>
+    </span>
+    <span class="dn-row dn-between dn-foot"><span class="timing"></span><span class="owner"></span></span>
+  </button>
+</template>
+<script>
+  // 12–17 日为各店日报。18 日的所有数字都从工单算，跨店汇总时缺一店就标缺报。
+  const shops = [
+    { name: '江湾店', received: [8, 11, 7, 5, 9, 6], returns: [1, 2, 1, 0, 3, 1] },
+    { name: '南山店', received: [4, 7, 3, 0, 5, 3], returns: [1, 1, null, 0, 2, 1] },
+    { name: '西桥店', received: [2, 1, 2, 0, 2, 3], returns: [0, 0, 0, 0, 0, 1] },
+  ];
+  const orders = [
+    { id: 'WX-021', shop: 0, stage: 0, model: '通勤车', color: '#db672c', issue: '前刹异响', tech: '叶小青', due: '13:30', repeat: true },
+    { id: 'WX-022', shop: 1, stage: 0, model: '山地车', color: '#538666', issue: '后轮辐条断裂', tech: '夏川', due: '15:40' },
+    { id: 'WX-023', shop: 0, stage: 0, model: '公路车', color: '#4764b4', issue: '前轮慢漏气', tech: '乔远', due: '17:10' },
+    { id: 'WX-024', shop: 1, stage: 1, model: '公路车', color: '#6c59b5', issue: '后拨变速不准', tech: '苏杭', due: '13:50' },
+    { id: 'WX-025', shop: 0, stage: 1, model: '山地车', color: '#407ba6', issue: '前叉回弹过慢', tech: '乔远', due: '14:00', repeat: true },
+    { id: 'WX-026', shop: 0, stage: 1, model: '旅行车', color: '#b34d53', issue: '中轴松动', tech: '叶小青', due: '16:20' },
+    { id: 'WX-027', shop: 1, stage: 2, model: '通勤车', color: '#439590', issue: '更换刹车线', tech: '夏川', due: '11:30', done: '11:20' },
+    { id: 'WX-028', shop: 0, stage: 2, model: '旅行车', color: '#bd8424', issue: '校正后轮', tech: '叶小青', due: '13:00', done: '12:50' },
+  ];
+  const $ = selector => document.querySelector(selector);
+  const board = $('.dn-board');
+  const now = $('.stamp time').dateTime.slice(-5);
+  const overdue = order => !order.done && order.due < now;
+  let selected = -1;
+  let lateOnly = false;
+
+  function showDetail(job) {
+    $('#title').textContent = job.id;
+    const list = $('dialog dl');
+    list.replaceChildren();
+    const fields = [
+      ['门店', shops[job.shop].name], ['车型', job.model], ['故障', job.issue],
+      ['接车类型', job.repeat ? '返修' : '首次送修'], ['技师', job.tech],
+      ['约定完工', job.due], ['实际完工', job.done ?? '尚未完工'],
+    ];
+    for (const [label, value] of fields) {
+      const row = document.createElement('div');
+      row.className = 'dn-row dn-between';
+      row.append(document.createElement('dt'), document.createElement('dd'));
+      row.firstChild.textContent = label;
+      row.lastChild.textContent = value;
+      list.append(row);
+    }
+    $('dialog').showModal();
+  }
+
+  function ticket(job) {
+    const card = $('#ticket').content.firstElementChild.cloneNode(true);
+    card.dataset.order = job.id;
+    card.querySelector('.code').textContent = job.id + ' · ' + shops[job.shop].name;
+    card.querySelector('strong').textContent = job.issue;
+    card.querySelector('.bike').style.color = job.color;
+    card.querySelector('.model').textContent = job.model + (job.repeat ? ' · 返修' : '');
+    card.querySelector('.owner').textContent = job.tech;
+    card.querySelector('.timing').textContent = job.done ? '完成 ' + job.done : '约定 ' + job.due;
+    const tag = card.querySelector('.dn-tag');
+    if (overdue(job)) {
+      tag.textContent = '已逾期';
+      tag.dataset.tone = 'bad';
+    } else if (!job.done && job.due === now) {
+      tag.textContent = '已到期';
+      tag.dataset.tone = 'wait';
+    }
+    card.onclick = () => showDetail(job);
+    return card;
+  }
+
+  const currentJobs = () => orders.filter(job => selected < 0 || job.shop === selected);
+  function renderBoard() {
+    const jobs = currentJobs();
+    const query = $('#query').value.trim().toLowerCase();
+    const matching = jobs.filter(job => [job.id, job.issue, job.tech].some(text => text.toLowerCase().includes(query)));
+    const late = matching.filter(overdue);
+    const visible = lateOnly ? late : matching;
+    $('#late').setAttribute('aria-pressed', lateOnly);
+    $('#late').textContent = '只看逾期 ' + late.length;
+    $('#summary').textContent = jobs.length ? '显示 ' + visible.length + ' / ' + jobs.length + ' 单' : '0 单';
+    $('#notice').hidden = visible.length > 0;
+    $('#notice span').textContent = jobs.length ? '没有匹配的工单' : '今日尚未接车';
+    $('#clear').hidden = !query && !lateOnly;
+    board.hidden = !visible.length;
+    board.classList.toggle('single', new Set(visible.map(job => job.stage)).size === 1);
+    board.scrollLeft = 0;
+    for (const [stage, lane] of [...board.children].entries()) {
+      const group = visible.filter(job => job.stage === stage);
+      const head = lane.querySelector('h3');
+      head.querySelector('.dn-count').textContent = group.length;
+      lane.replaceChildren(head, ...group.map(ticket));
+    }
+  }
+
+  function renderOverview() {
+    const stores = selected < 0 ? shops : [shops[selected]];
+    const jobs = currentJobs();
+    const done = jobs.filter(job => job.done).length;
+    const repeats = jobs.filter(job => job.repeat).length;
+    $('#arrivals').textContent = jobs.length;
+    $('#returns').textContent = repeats;
+    $('#rate').textContent = jobs.length ? (100 * done / jobs.length).toLocaleString('zh-CN', { maximumFractionDigits: 1 }) + '%' : '—';
+    $('#left').textContent = jobs.length ? '已完工 / 今日接车（台）' : '';
+    dashboardCharts.share($('#progress'), done, jobs.length);
+    function week(field, today) {
+      if (!$('#history').checked) return null;
+      const readings = Array.from({ length: 6 }, (_, i) => {
+        const parts = stores.map(shop => shop[field][i]);
+        return { label: String(12 + i), value: parts.every(Number.isFinite) ? parts.reduce((a, b) => a + b, 0) : null };
+      });
+      return [...readings, { label: '今', value: today }];
+    }
+    dashboardCharts.series($('#volume'), week('received', jobs.length));
+    dashboardCharts.series($('#rework'), week('returns', repeats), 'dots');
+  }
+
+  function selectShop(index) {
+    selected = index;
+    $('#location').textContent = index < 0 ? '全部门店' : shops[index].name;
+    [...$('.dn-nav').children].forEach((button, i) => button.setAttribute('aria-pressed', i - 1 === index));
+    renderOverview();
+    renderBoard();
+  }
+  for (const [i, name] of ['全部门店', ...shops.map(shop => shop.name)].entries()) {
+    const button = document.createElement('button');
+    button.innerHTML = '<svg class="dn-icon" aria-hidden="true"><use/></svg><span></span><span class="dn-count"></span>';
+    button.querySelector('use').setAttribute('href', i ? '#shop' : '#grid');
+    button.querySelector('span').textContent = name;
+    button.querySelector('.dn-count').textContent = i ? orders.filter(job => job.shop === i - 1).length : orders.length;
+    button.onclick = () => selectShop(i - 1);
+    $('.dn-nav').append(button);
+  }
+  $('#query').oninput = renderBoard;
+  $('#late').onclick = () => { lateOnly = !lateOnly; renderBoard(); };
+  $('#clear').onclick = () => {
+    lateOnly = false;
+    $('#query').value = '';
+    renderBoard();
+    $('#query').focus();
+  };
+  $('#history').onchange = renderOverview;
+  $('#theme').onchange = () => { $('.dn-dash').dataset.theme = $('#theme').value; };
+  selectShop(-1);
+</script>
+</body>
+</html>

@@ -3,8 +3,8 @@ name: uxuidesign-polish
 description: "把点名的界面一轮轮改好：先查清前几遍为什么没改好，对照同类成品找差距，从信息主次到动效逐层修改，每轮截图复查。只在用户输入 $design-next:uxuidesign-polish 或 /design-next:uxuidesign-polish 时使用，顺手改个样式不用。"
 disable-model-invocation: true
 metadata:
-  version: "0.5"
-  updated: "2026-12-31"
+  version: "0.6"
+  updated: "2027-01-02"
 ---
 
 # 界面打磨
@@ -16,7 +16,11 @@ metadata:
 - 局部修复先复现问题。只做轻量精修时，保留原文和结构，只调整用户点名的部分。两种情况都在相同条件下对照改前画面，复验原问题、受影响的操作和状态。修某个入口的默认行为时，复验手动改选和返回，再查共用控件的其他入口是否仍按各自的约定工作。通过就交付，无需找标杆或凑轮数。
 - 整页打磨按第 1 到 7 节做，见[完整案例](references/case-status-panel.md)。
 
-精修看板时，先从明细挑出峰值、零值和缺测位置，在原图和改后图上各找一次。原图已有矛盾时列出差异，有可靠来源且允许纠正时才改读数。见[图表精修](../uxuidesign-review/references/charts.md)和[整页对照](assets/polish-lab.html)。示例的五幅画面用来分辨每处改动的作用，实际只处理获准的部分。
+精修数据后台时，按改动内容选检查项：
+
+- 改主次和分组，用[后台改版对照](../uxuidesign-review/references/ai-tells.md#后台改版先定位问题)定位要改的层。保留原组件的路由、事件、键盘操作和测试标识。
+- 移动字段或记录，改前按稳定编号记下关键值和分组，改后在相同条件下[逐笔复核](../uxuidesign-review/references/measuring.md#按记录核对改版前后的值)。
+- 精修图表，从明细挑出峰值、零值和缺测位置，在原图和改后图上各找一次。缩成小图后仍要能查准数。原图已有矛盾时列出差异，有可靠来源且允许纠正时才改读数。见[图表精修](../uxuidesign-review/references/charts.md)和[五阶段对照](assets/polish-lab.html)。
 
 ## 边界
 

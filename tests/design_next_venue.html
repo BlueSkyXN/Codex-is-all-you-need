@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>场馆结算</title>
+<style>
+  body { max-width: 680px; margin: 28px auto; padding: 0 12px; font: 15px/1.5 system-ui, sans-serif; color: #232e44; font-variant-numeric: tabular-nums }
+  header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px }
+  h1 { margin: 0; font-size: 22px }
+  h2 { margin: 22px 0 8px; font-size: 16px }
+  select { min-height: 38px; font: inherit; color: inherit }
+  table { width: 100%; border-collapse: collapse }
+  th, td { border-bottom: 1px solid #c6ccd7; text-align: left; padding: 10px 4px }
+  thead th { background: #f0f3f8; font-weight: 500 }
+  tbody th { white-space: nowrap }
+  tr > :nth-child(2) { text-align: right; padding-right: 12px }
+  @media (max-width: 420px) {
+    table { font-size: 13px; table-layout: fixed }
+    th, td { padding-inline: 2px }
+    tr > :nth-child(2) { padding-right: 6px }
+  }
+</style>
+<main>
+  <header>
+    <h1>6 月 19 日场馆结算</h1>
+    <label>场地 <select><option>全馆</option><option>北厅</option><option>南厅</option></select></label>
+  </header>
+  <p>全馆合计 2,480 元</p>
+  <section>
+    <h2>北厅小计 1,100 元</h2>
+    <table aria-label="北厅">
+      <thead><tr><th>单号</th><th>金额（元）</th><th>收款</th><th>计划开场</th><th>实际开场</th></tr></thead>
+      <tbody>
+        <tr><th>R-23</th><td>420</td><td>已收</td><td>11:00</td><td>11:05</td></tr>
+        <tr><th>R-14</th><td>680</td><td>已收</td><td>09:00</td><td>09:10</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section>
+    <h2>南厅小计 1,380 元</h2>
+    <table aria-label="南厅">
+      <thead><tr><th>单号</th><th>金额（元）</th><th>收款</th><th>计划开场</th><th>实际开场</th></tr></thead>
+      <tbody>
+        <tr><th>R-26</th><td>960</td><td>已收</td><td>14:00</td><td>13:58</td></tr>
+        <tr><th>R-19</th><td>420</td><td>待收</td><td>10:00</td><td>10:02</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <h2>6 月 12 日至 18 日全馆开场数</h2>
+  <p>每日场次为 0、3、5、缺报、7、2、1。</p>
+</main>
+<script>
+  const hall = document.querySelector('select');
+  hall.onchange = () => {
+    for (const section of document.querySelectorAll('section')) {
+      section.hidden = hall.value !== '全馆' && section.querySelector('table').ariaLabel !== hall.value;
+    }
+  };
+</script>
+</html>

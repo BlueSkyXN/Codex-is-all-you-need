@@ -3,6 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { runInThisContext } = require('node:vm');
 const { chromium } = require('playwright-core');
 
@@ -711,6 +712,287 @@ test('inventory: changes to the comparison period and unit survive a control-onl
   await page.locator(checks[0].selector).evaluate(el => { el.textContent = '6.2%，上升1.2%'; });
   assert.equal(await inventory(page), controls);
   assert.match(await page.evaluate(inventory, checks), /核对 \| rate \| 文字有变/);
+});
+
+async function printDesk(t) {
+  const page = await fixture(t, 'print', read(join(skills, 'uxuidesign-build/assets/print-desk.html')));
+  await page.goto(origin + '/print');
+  return page;
+}
+
+test('print desk keeps the same jobs, daily scope and detail links across layouts', async t => {
+  const page = await printDesk(t);
+  const ids = () => page.locator('.job small').allInnerTexts();
+  const all = ['P-6102', 'P-6105', 'P-6107', 'P-6108', 'P-6110', 'P-6113'];
+  const button = name => page.getByRole('button', { name, exact: true });
+  const checkDetail = async (trigger, expected) => {
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    assert.ok(await page.getByRole('dialog').isVisible());
+    assert.deepEqual(await page.locator('#detail dd').allInnerTexts(), expected);
+    await page.keyboard.press('Escape');
+    assert.ok(await trigger.evaluate(node => node === document.activeElement));
+  };
+  const tide = ['P-6108', '待确认', '陈禾', '15:30', '未交付', '¥3,680', '等客户确认封面专色'];
+  assert.equal(await button('定稿').getAttribute('aria-pressed'), 'true');
+  for (const width of [1218, 320]) {
+    await page.setViewportSize({ width, height: 780 });
+    assert.deepEqual(await ids(), all);
+    await checkDetail(button('查看工单'), tide);
+    await button('待确认').click();
+    for (const label of ['原稿', '定稿']) {
+      await button(label).click();
+      assert.equal(await button('待确认').getAttribute('aria-pressed'), 'true');
+      assert.deepEqual(await ids(), ['P-6108', 'P-6113']);
+      assert.deepEqual(await page.locator('.money bdi').allInnerTexts(), ['3,680', '940']);
+      assert.deepEqual(await page.locator('.metric strong, .metric dd span').allInnerTexts(), ['2', '/ 6 单', '¥8,720', '4 单']);
+      await checkDetail(page.locator('.job').first(), tide);
+      await checkDetail(page.locator('.job').last(), ['P-6113', '待确认', '方圆', '17:30', '未交付', '¥940', '等客户确认折页方向']);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    }
+    await button('全部').click();
+    assert.deepEqual(await ids(), all);
+    await button('设计拆解').click();
+    const size = width === 320 ? '26px' : '32px';
+    assert.ok((await page.locator('#tokens').innerText()).includes(size));
+    assert.equal(await page.locator('#subject').evaluate(el => getComputedStyle(el).fontSize), size);
+    await button('关闭').click();
+  }
+});
+
+test('print desk prioritizes the earliest pending approval even if a later row is cheaper', async t => {
+  const html = read(join(skills, 'uxuidesign-build/assets/print-desk.html'));
+  const page = await fixture(t, 'shift', html.replace("due: '17:30'", "due: '15:00'"));
+  await page.goto(origin + '/shift');
+  assert.equal(await page.locator('#subject').innerText(), '城市漫游地图');
+  assert.equal(await page.locator('#deadline').innerText(), '15:00 前交付');
+  assert.equal(await page.locator('#cover').getAttribute('href'), '#city');
+  await page.locator('#open').click();
+  assert.deepEqual(await page.locator('#detail dd').allInnerTexts(),
+    ['P-6113', '待确认', '方圆', '15:00', '未交付', '¥940', '等客户确认折页方向']);
+});
+
+test('print desk: the absence of pending approvals leaves other jobs and prior days available', async t => {
+  const html = read(join(skills, 'uxuidesign-build/assets/print-desk.html'));
+  for (const [count, input] of [
+    [6, html.replaceAll("status: '待确认'", "status: '生产中'")],
+    [0, html.replace(/const orders = \[[\s\S]*?\n  \];/, 'const orders = [];')],
+  ]) {
+    const page = await fixture(t, 'desk', input);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(origin + '/desk');
+    assert.deepEqual(errors, []);
+    for (const version of ['before', 'after']) {
+      await page.locator('#' + version).click();
+      assert.equal(await page.locator('#subject').innerText(), count ? '没有待确认工单' : '今日暂无工单');
+      assert.equal(await page.locator('#open, .proof').filter({ visible: true }).count(), 0);
+      assert.equal(await page.locator('#amount').innerText(), count ? '¥8,720' : '¥0');
+      assert.equal(await page.locator('.days li').count(), 7);
+      assert.equal(await page.locator('.job').count(), count);
+      await page.getByRole('button', { name: '待确认' }).click();
+      assert.ok(await page.locator('#empty').isVisible());
+      assert.equal(await page.locator('#empty').innerText(), count ? '没有符合当前筛选条件的工单。' : '今日暂无工单。');
+      await page.getByRole('button', { name: '全部' }).click();
+      assert.equal(await page.locator('.job').count(), count);
+    }
+  }
+});
+
+test('print desk retains daily readings, a true zero and a gap, and removes unavailable history', async t => {
+  const page = await printDesk(t);
+  const history = page.getByRole('checkbox', { name: '提供日报' });
+  for (const width of [1024, 390, 320]) {
+    await page.setViewportSize({ width, height: 780 });
+    for (const version of ['before', 'after']) {
+      await page.locator('#' + version).click();
+      assert.equal(await page.locator('.series dt span').innerText(), '6 月 11 日至 17 日');
+      assert.deepEqual(await page.locator('.days time').allInnerTexts(), ['11 日', '12 日', '13 日', '14 日', '15 日', '16 日', '17 日']);
+      assert.deepEqual(await page.locator('.days span').allInnerTexts(), ['6', '9', '0', '7', '缺报', '11', '8']);
+      const heights = await page.locator('.days li').evaluateAll(days =>
+        days.map(day => day.querySelector('i')?.getBoundingClientRect().height ?? null));
+      if (version === 'after') {
+        assert.equal(heights[2], 0);
+        assert.equal(heights[4], null);
+        assert.ok(heights[5] > 0);
+        for (const [i, n] of [6, 9, 0, 7, null, 11, 8].entries()) {
+          if (n !== null) assert.ok(Math.abs(heights[i] - n / 11 * heights[5]) < 0.1);
+        }
+      }
+      await history.uncheck();
+      assert.equal(await page.locator('.days li').count(), 0);
+      assert.ok(await page.locator('#absent').isVisible());
+      assert.equal(await page.locator('#amount').innerText(), '¥8,720');
+      await history.check();
+      assert.equal(await page.locator('#absent').isVisible(), false);
+      assert.equal(await page.locator('.days li').count(), 7);
+    }
+  }
+});
+
+test('record checks ignore row order but catch swapped amounts, statuses and time roles', async t => {
+  const page = await printDesk(t);
+  const check = example(measuring, 'P-6107');
+  const baseline = await check(page, inventory);
+  assert.equal(baseline.length, 6);
+  for (const line of baseline) assert.match(line, /文字相符$/);
+  await page.locator('#before').click();
+  await page.locator('#jobs').evaluate(list => list.prepend(list.lastElementChild));
+  assert.deepEqual(await check(page, inventory), baseline);
+  await page.locator('#after').click();
+  const controls = await inventory(page);
+  for (const pair of [
+    ['P-6107 .money bdi', 'P-6108 .money bdi'],
+    ['P-6107 .tag', 'P-6108 .tag'],
+    ['P-6105 .due', 'P-6105 .actual'],
+  ]) {
+    const swap = () => page.evaluate(keys => {
+      const [a, b] = keys.map(key => document.querySelector(key.replace(/^(\S+)/, '[data-order="$1"]')));
+      [a.textContent, b.textContent] = [b.textContent, a.textContent];
+    }, pair);
+    await swap();
+    assert.equal(await inventory(page), controls);
+    const expected = baseline.map(line => pair.some(key => line.includes('| ' + key + ' |'))
+      ? line.replace('文字相符', '文字有变') : line);
+    assert.equal(expected.filter(line => line.endsWith('文字有变')).length, 2);
+    assert.deepEqual(await check(page, inventory), expected);
+    await swap();
+    assert.deepEqual(await check(page, inventory), baseline);
+  }
+});
+
+test('venue input: each hall keeps its own subtotal and filtering preserves venue-wide figures', async t => {
+  const page = await fixture(t, 'venue', read(join(__dirname, 'design_next_venue.html')));
+  const north = [['R-23', '420', '已收', '11:00', '11:05'], ['R-14', '680', '已收', '09:00', '09:10']];
+  const south = [['R-26', '960', '已收', '14:00', '13:58'], ['R-19', '420', '待收', '10:00', '10:02']];
+  for (const width of [1024, 320]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto(origin + '/venue');
+    const select = page.getByLabel('场地');
+    assert.equal(await select.inputValue(), '全馆');
+    for (const [i, hall] of ['全馆', '北厅', '南厅', '全馆'].entries()) {
+      if (i) await select.selectOption(hall);
+      for (const table of await page.locator('table:visible').all()) {
+        assert.deepEqual(await table.locator('thead th').allTextContents(), ['单号', '金额（元）', '收款', '计划开场', '实际开场']);
+      }
+      const rows = await page.locator('tbody tr:visible').evaluateAll(trs =>
+        trs.map(tr => Array.from(tr.cells, cell => cell.innerText)));
+      assert.deepEqual(rows, hall === '北厅' ? north : hall === '南厅' ? south : [...north, ...south]);
+      assert.deepEqual(await page.locator('section h2:visible').allInnerTexts(),
+        ['北厅小计 1,100 元', '南厅小计 1,380 元'].filter(label => hall === '全馆' || label.startsWith(hall)));
+      assert.deepEqual(await page.locator('main > p, main > h2').allInnerTexts(),
+        ['全馆合计 2,480 元', '6 月 12 日至 18 日全馆开场数', '每日场次为 0、3、5、缺报、7、2、1。']);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    }
+  }
+});
+
+const dashboardAssets = join(skills, 'uxuidesign-build/assets');
+
+async function repairBoard(t, width, hasTouch = false) {
+  const page = await browser.newPage({ offline: true, hasTouch, viewport: { width, height: 840 } });
+  t.after(() => page.close());
+  page.setDefaultTimeout(5000);
+  await page.goto(pathToFileURL(join(dashboardAssets, 'repair-board.html')).href);
+  return page;
+}
+
+test('offline repair board: daily totals follow the shop, ticket filters affect the lanes only', async t => {
+  const page = await repairBoard(t, 1024);
+  const stats = () => page.locator('#arrivals, #returns, #rate, .dn-ratio').allInnerTexts();
+  const readings = () => page.locator('#rework .dn-reading, #rework .dn-missing').allInnerTexts();
+  const ids = () => page.locator('.ticket').evaluateAll(nodes => nodes.map(n => n.dataset.order));
+  const shops = page.locator('.dn-nav');
+  assert.deepEqual(await stats(), ['8', '2', '25%', '2 / 8']);
+  assert.deepEqual(await readings(), ['2', '3', '缺报', '0', '5', '3', '2']);
+  assert.deepEqual(await page.locator('#rework li').evaluateAll(nodes =>
+    nodes.map(node => node.querySelectorAll('.dn-dot').length)), [2, 3, 0, 0, 5, 3, 2]);
+  assert.deepEqual(await page.locator('#volume .dn-reading').allInnerTexts(), ['14', '19', '12', '5', '16', '12', '8']);
+  const colors = () => page.locator('.dn-nav [aria-pressed=true], .dn-tag[data-tone=bad]').evaluateAll(nodes =>
+    nodes.map(node => getComputedStyle(node).color));
+  const original = await colors();
+  await page.locator('#theme').selectOption('grove');
+  const changed = await colors();
+  assert.notEqual(original[0], changed[0]);
+  assert.deepEqual(original.slice(1), changed.slice(1));
+  await page.locator('#late').click();
+  assert.deepEqual(await ids(), ['WX-021', 'WX-024']); // 14:00 截止的 025 此刻刚到期
+  await shops.getByText('江湾店').click();
+  assert.deepEqual(await ids(), ['WX-021']);
+  assert.deepEqual(await stats(), ['5', '2', '20%', '1 / 5']);
+  assert.deepEqual(await readings(), ['1', '2', '1', '0', '3', '1', '2']);
+  await page.locator('.ticket').press('Enter');
+  assert.deepEqual(await page.locator('dialog dd').allInnerTexts(), ['江湾店', '通勤车', '前刹异响', '返修', '叶小青', '13:30', '尚未完工']);
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('.ticket').evaluate(el => el === document.activeElement));
+  await shops.getByText('西桥店').click();
+  assert.deepEqual(await stats(), ['0', '0', '—']);
+  assert.equal(await page.locator('.dn-track').count(), 0);
+  assert.equal(await page.locator('#volume .dn-tick').count(), 5);
+  assert.match(await page.locator('#notice').innerText(), /今日尚未接车/);
+  await page.locator('#history').uncheck();
+  await shops.getByText('全部门店').click();
+  assert.equal(await page.locator('.dn-series').count(), 0);
+  assert.deepEqual(await stats(), ['8', '2', '25%', '2 / 8']);
+  await page.locator('#history').check();
+  assert.equal((await readings())[2], '缺报');
+});
+
+test('narrow repair board: a match in the last lane comes into view, clearing a miss restores all jobs', async t => {
+  const page = await repairBoard(t, 320, true);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 840 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    assert.ok(await page.locator('.dn-series').evaluateAll(lists => lists.length === 2 &&
+      lists.every(list => list.scrollWidth === list.clientWidth)));
+    await page.getByRole('link', { name: /看工单/ }).tap();
+    const query = page.getByRole('searchbox');
+    await query.fill('wx-028');
+    const ticket = page.locator('.ticket');
+    assert.equal(await ticket.getAttribute('data-order'), 'WX-028');
+    const bounds = await ticket.boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
+    await ticket.tap();
+    assert.equal(await page.locator('dialog h2').innerText(), 'WX-028');
+    await page.getByRole('button', { name: '关闭' }).tap();
+    await page.locator('#late').tap();
+    assert.match(await page.locator('#notice').innerText(), /没有匹配的工单/);
+    await page.locator('#clear').tap();
+    assert.equal(await ticket.count(), 8);
+    assert.equal(await query.inputValue(), '');
+    assert.ok(await query.evaluate(el => el === document.activeElement));
+  }
+});
+
+test('the documented metric works by itself, scopes its theme and preserves chart edge cases', async t => {
+  const doc = read(join(skills, 'uxuidesign-build/references/dashboard-kit.md'));
+  const snippet = doc.split('```html\n')[1].split('\n```')[0];
+  const page = await fixture(t, 'sample', '<!doctype html><div class="dn-stat" id="outside"></div>' + snippet);
+  for (const [file, contentType] of [['dashboard.css', 'text/css'], ['mini-charts.js', 'text/javascript']]) {
+    await page.route(origin + '/' + file, route => route.fulfill({ contentType, body: read(join(dashboardAssets, file)) }));
+  }
+  await page.goto(origin + '/sample');
+  assert.equal(await page.locator('#outside').evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
+  assert.deepEqual(await page.locator('.dn-period').allInnerTexts(), ['一', '二', '三', '四', '五']);
+  const bars = await page.locator('.dn-tick').evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().height));
+  assert.equal(bars.length, 3);
+  assert.ok(bars[0] > 0 && bars[0] < bars[2] && bars[2] < bars[1]);
+  assert.equal(await page.locator('.dn-tick').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(9, 104, 85)');
+  const chart = page.locator('#visits');
+  for (const value of [-1, 2.5, 6]) {
+    await chart.evaluate((el, value) => dashboardCharts.series(el, [{ label: '一', value: 1 }, { label: '二', value }], 'dots'), value);
+    assert.equal(await chart.locator('i').count(), 0);
+    assert.deepEqual(await chart.locator('.dn-reading').allInnerTexts(), ['1', String(value)]);
+  }
+  for (const [part, total, fill] of [[0, 5, 0], [2, 5, 40], [5, 5, 100], [6, 5, null], [0, 0, null], [null, 5, null]]) {
+    const drawn = await chart.evaluate((el, [n, d]) => {
+      dashboardCharts.share(el, n, d);
+      const bar = el.querySelector('.dn-track');
+      return bar ? Math.round(100 * bar.firstChild.offsetWidth / bar.offsetWidth) : null;
+    }, [part, total]);
+    assert.equal(drawn, fill);
+    if (part > total) assert.match(await chart.innerText(), /6 \/ 5/);
+  }
 });
 
 test('heading proximity changes without changing the text, type or total height', async t => {

@@ -3,8 +3,8 @@ name: uxuidesign-build
 description: "做新的页面、弹窗、表单或组件：先定主次和骨架，用项目已有的组件和变量，连同空、加载、报错一起做好；有设计稿时照稿还原；也回答用弹窗还是抽屉、数据用什么图这类选择。只在用户输入 $design-next:uxuidesign-build 或 /design-next:uxuidesign-build 时使用，平时写功能带到的界面不用。"
 disable-model-invocation: true
 metadata:
-  version: "0.4"
-  updated: "2026-12-31"
+  version: "0.5"
+  updated: "2027-01-02"
 ---
 
 # 做界面
@@ -49,7 +49,11 @@ metadata:
 
 只读用得上的一节，**记下哪几条适用**，第 4 节要拿它们逐条对照。项目没有规范时，尺寸用 [criteria.md](../uxuidesign-review/references/criteria.md) 的默认数值。
 
-想看一个做完整的样子，打开 [assets/list-page.html](assets/list-page.html)：筛选、跨页选择、弹窗里的校验和提交、加载和失败，都能点。借它的写法，不照搬它的外观。
+按任务选例子：
+
+- 筛选、跨页选择、校验和提交，看[指派列表](assets/list-page.html)。
+- 接班先处理一件事，看[印务交接](references/print-desk.md)怎样突出这件事、保留整表。
+- 比较指标、按工序分单，先查[每个数能配什么](../uxuidesign-review/references/dashboard-patterns.md#一排指标该放什么)。需要现成布局或小图时看[后台组件](references/dashboard-kit.md)，已有主题沿用项目组件和变量。
 
 ## 3. 写
 
@@ -67,6 +71,8 @@ metadata:
 4. 放进一条特别长的、一条缺字段的数据，再看一次。
 5. 按第 1 节写的依据核实结果。只读页从页面读出答案，再对照源数据。可操作的页面从入口走到结果，例如保存后重新打开，逐项核对提交的字段。涉及发送、支付、删除或改动真实数据时，用隔离环境或模拟请求验证。未经明确授权不执行真实操作，写清模拟了哪一步、哪些没测。
 6. 有默认选择时，按[设计判断](../uxuidesign-review/references/design-judgment.md)第 5 节核对首次进入、手动改选和返回后的结果。和同类页面并排看组件和样式，用本页的任务和约定解释有意保留的差异。
+
+后台页面再用测试数据改变一次结论。例如把最急的一单标成办完，下一单能不能接替？再试没有异常的样本，确认其余记录和统计仍能独立显示。
 
 改了控件时，在隔离页从边缘点一次，再只用键盘完成相同操作。包了一层现成组件时，对照[原组件的行为](../uxuidesign-review/references/components.md#1-先用现成的)。会在失焦时报错的表单，按 [forms.md](../uxuidesign-review/references/forms.md) 第 3 节核对第一次点击。
 

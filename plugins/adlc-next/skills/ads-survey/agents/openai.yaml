@@ -1,5 +1,5 @@
 interface:
   display_name: "ADS Survey"
-  short_description: "Map how an existing project works, with sources."
+  short_description: "Trace how a project works or find ways to simplify it."
 policy:
   allow_implicit_invocation: false

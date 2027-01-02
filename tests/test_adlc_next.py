@@ -69,6 +69,11 @@ def skill_dirs() -> list[Path]:
     )
 
 
+def linked_files(source: Path) -> set[Path]:
+    links = surface.MARKDOWN_LINK_RE.findall(source.read_text(encoding="utf-8"))
+    return {(source.parent / href.split("#", 1)[0]).resolve() for href in links}
+
+
 class AdlcNextSkillSurfaceTest(unittest.TestCase):
     def test_skill_set_matches_the_published_index(self) -> None:
         self.assertEqual({path.name for path in skill_dirs()}, EXPECTED_SKILLS)
@@ -128,9 +133,23 @@ class AdlcNextSkillSurfaceTest(unittest.TestCase):
         for name in ("implement", "review"):
             with self.subTest(method=name):
                 method = SKILLS / f"sdlc-{name}" / "references" / f"{name}.md"
-                links = surface.MARKDOWN_LINK_RE.findall(method.read_text(encoding="utf-8"))
-                targets = {(method.parent / href.split("#", 1)[0]).resolve() for href in links}
-                self.assertIn(verification, targets)
+                self.assertIn(verification, linked_files(method))
+
+    def test_simplification_guide_is_on_the_explicit_survey_path(self) -> None:
+        survey = SKILLS / "ads-survey"
+        shared = survey / "references" / "survey.md"
+        guide = survey / "references" / "simplification.md"
+        survey_links = linked_files(survey / "SKILL.md")
+        solve_links = linked_files(SKILLS / "sdlc-solve" / "SKILL.md")
+        self.assertIn(shared, survey_links)
+        self.assertIn(shared, solve_links)
+        self.assertIn(guide, survey_links)
+        self.assertNotIn(guide, linked_files(shared))
+        self.assertNotIn(guide, solve_links)
+
+        methods = linked_files(guide)
+        self.assertIn(SKILLS / "ads-architecture" / "references" / "structure.md", methods)
+        self.assertIn(SKILLS / "sdlc-implement" / "references" / "verification.md", methods)
 
     def test_no_skill_loads_another_skills_entry(self) -> None:
         for skill_dir in skill_dirs():

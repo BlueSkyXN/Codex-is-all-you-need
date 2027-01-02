@@ -2,8 +2,8 @@
 name: adlc-router
 description: "ADLC Next guide. Recommends which ADLC Next skill, if any, fits a software request, with its exact command, and stops without doing the work. Use when the user invokes $adlc-next:adlc-router or /adlc-next:adlc-router, or asks which ADLC skill or workflow fits a request. Not for doing the work, and not for requests that do not ask about ADLC or a workflow choice."
 metadata:
-  version: "0.1"
-  updated: "2026-11-13"
+  version: "0.2"
+  updated: "2027-01-02"
 ---
 
 # ADLC Router
@@ -41,7 +41,7 @@ handle the request normally. The full rule is in
 | Build a behavior strictly test-first | `sdlc-test-first` |
 | Reproduce and fix a specific defect | `sdlc-bugfix` |
 | Commit, open a PR, merge, release, deploy, or verify a finished change | `sdlc-ship` |
-| Find out how the project currently works | `ads-survey` |
+| Investigate how a project works or identify simplifications in existing code and tests without making changes | `ads-survey` |
 | Settle the problem and its success conditions | `ads-requirements` |
 | Decide structure, dependencies, or interfaces | `ads-architecture` |
 | Clarify business terms, rules, or ownership | `ads-domain` |
